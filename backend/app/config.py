@@ -18,5 +18,12 @@ class Settings(BaseSettings):
     SMTP_PASSWORD: str = ""
     SMTP_FROM: str = ""
 
+    # Payment instructions na makikita ng student sa Make Payment page (lagyan ng totoong detalye sa .env)
+    BANK_NAME: str = ""
+    BANK_ACCOUNT_NAME: str = ""
+    BANK_ACCOUNT_NUMBER: str = ""
+    GCASH_NAME: str = ""
+    GCASH_NUMBER: str = ""
+
 
 settings = Settings()

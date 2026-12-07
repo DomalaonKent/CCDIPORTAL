@@ -78,10 +78,11 @@ export class AppShell {
           { label: 'Accounting Dashboard', link: '/accounting', exact: true },
           { label: 'Registration Approvals', link: '/registrations' },
           { label: 'Student Fee Management' }, { label: 'Financial Reports' }, { label: 'Fee Settings' },
-          { label: 'Payment Approvals' }, { label: 'Notifications' },
+          { label: 'Payment Approvals', link: '/accounting/payments' }, { label: 'Notifications' },
         ];
       default:
-        return [{ label: 'Dashboard', link: '/student', exact: true }, { label: 'My Account' }, { label: 'Transaction History' }];
+        return [{ label: 'Dashboard', link: '/student', exact: true }, { label: 'My Account', link: '/student/account' },
+          { label: 'Make Payment', link: '/student/payment' }, { label: 'Transaction History', link: '/student/transactions' }];
     }
   });
 }

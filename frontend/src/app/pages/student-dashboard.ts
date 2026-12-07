@@ -1,6 +1,8 @@
 import { Component, computed, inject, signal } from '@angular/core';
 import { AppShell } from '../components/app-shell';
+import { RouterLink } from '@angular/router';
 import { DASH_CSS } from '../components/dash-styles';
+import { STUDENT_CSS } from '../components/student-styles';
 import { Icon } from '../components/icon';
 import { AuthService } from '../core/auth.service';
 import { DashboardService, StudentDashboardData } from '../core/dashboard.service';
@@ -17,7 +19,7 @@ const TYPE: Record<string, string> = { payment: 'Payment', charge: 'Charge', ref
 
 @Component({
   selector: 'app-student-dashboard',
-  imports: [AppShell, Icon],
+  imports: [AppShell, Icon, RouterLink],
   template: `
     <app-shell>
       <div class="wrap">
@@ -61,7 +63,7 @@ const TYPE: Record<string, string> = { payment: 'Payment', charge: 'Charge', ref
             <div class="card">
               <div class="card-head">
                 <h2>Recent Transactions</h2>
-                <span class="xs muted">View All <span class="soon">Soon</span></span>
+                <a class="btn blue-soft sm2" routerLink="/student/transactions">View All</a>
               </div>
               @if (!d()!.recentTransactions.length) {
                 <div class="empty"><b>No transactions yet</b><br />Payments you make will appear here</div>
@@ -88,9 +90,9 @@ const TYPE: Record<string, string> = { payment: 'Payment', charge: 'Charge', ref
               <div class="card pad">
                 <h2 class="mb">Quick Actions</h2>
                 <div class="stack">
-                  <span class="tile off ctr">View Account <span class="soon">Soon</span></span>
-                  <span class="tile off ctr">Make Payment <span class="soon">Soon</span></span>
-                  <span class="tile off ctr">Transaction History <span class="soon">Soon</span></span>
+                  <a class="tile ctr" routerLink="/student/account">View Account</a>
+                  <a class="tile ctr pay" routerLink="/student/payment">Make Payment</a>
+                  <a class="tile ctr" routerLink="/student/transactions">Transaction History</a>
                 </div>
               </div>
 
@@ -141,7 +143,9 @@ const TYPE: Record<string, string> = { payment: 'Payment', charge: 'Charge', ref
   `,
   styles: [
     DASH_CSS,
-    `
+    STUDENT_CSS,
+    `.tile.pay { color: #fff; border: 0; background: linear-gradient(135deg, #b91c1c, #dc2626); } a.tile.pay:hover { background: linear-gradient(135deg, #991b1b, #b91c1c); color: #fff; }
+    
     .banner { display: flex; align-items: flex-start; justify-content: space-between; gap: 1rem; flex-wrap: wrap; border-radius: 1rem; padding: 1.5rem; color: #fff; box-shadow: 0 4px 6px -1px rgb(0 0 0 / .1);
       background: linear-gradient(135deg, hsl(220 85% 18%) 0%, hsl(215 80% 28%) 60%, hsl(210 75% 35%) 100%); }
     .banner h1 { color: #fff; font-size: 1.5rem; } .b-small { font-size: .75rem; color: #bfdbfe; margin-bottom: .125rem; }

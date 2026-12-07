@@ -43,6 +43,26 @@ export const routes: Routes = [
     loadComponent: () => import('./pages/change-password').then((m) => m.ChangePassword),
   },
   {
+    path: 'student/account',
+    canActivate: [authGuard, roleGuard('student')],
+    loadComponent: () => import('./pages/student-account').then((m) => m.StudentAccount),
+  },
+    {
+    path: 'student/payment',
+    canActivate: [authGuard, roleGuard('student')],
+    loadComponent: () => import('./pages/student-payments').then((m) => m.StudentPayment),
+  },
+  {
+    path: 'student/transactions',
+    canActivate: [authGuard, roleGuard('student')],
+    loadComponent: () => import('./pages/student-transactions').then((m) => m.StudentTransactions),
+  },
+    {
+    path: 'accounting/payments',
+    canActivate: [authGuard, roleGuard('accounting', 'administrator')],
+    loadComponent: () => import('./pages/accounting-payment').then((m) => m.AccountingPayments),
+  },
+  {
     path: 'admin',
     canActivate: [authGuard, roleGuard('administrator')],
     loadComponent: () => import('./pages/admin-dashboard').then((m) => m.AdminDashboard),

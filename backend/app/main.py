@@ -1,7 +1,7 @@
 from fastapi import Depends, FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from . import auth, password_reset, portal, registration
+from . import auth, password_reset, portal, registration, student_payments
 from .config import settings
 from .deps import require_roles
 
@@ -19,6 +19,8 @@ app.include_router(auth.router)
 app.include_router(registration.router)
 app.include_router(password_reset.router)
 app.include_router(portal.router)
+app.include_router(student_payments.router)
+app.include_router(student_payments.accounting_router)
 
 
 # --- Role guard demos (palitan ng totoong routers mamaya) ---
