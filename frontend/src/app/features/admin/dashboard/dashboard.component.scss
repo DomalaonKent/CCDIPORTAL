@@ -1,0 +1,11 @@
+    .sp { margin: .25rem 0 1rem; } .sp2 { margin: 1.25rem 0 .5rem; }
+    .tiles { gap: .5rem; } .between { display: flex; align-items: center; justify-content: space-between; margin-bottom: 1rem; }
+    .strong { font-weight: 600; }
+    .ok-box { border: 1px solid #a7f3d0; background: #ecfdf5; border-radius: .75rem; padding: 1rem; color: #065f46; margin-bottom: 1rem; }
+    .svc { display: flex; flex-direction: column; gap: .5rem; }
+    .svc-row { display: flex; align-items: center; justify-content: space-between; border: 1px solid var(--border); background: var(--muted); border-radius: .75rem; padding: .625rem 1rem; font-size: .875rem; font-weight: 500; }
+    .dot { display: inline-block; width: .5rem; height: .5rem; border-radius: 9999px; background: #10b981; margin-right: .625rem; }
+    .meter { display: flex; justify-content: space-between; font-size: .875rem; margin: .5rem 0 .25rem; } .meter span { color: var(--muted-foreground); }
+    .track { height: .5rem; background: var(--muted); border-radius: 9999px; overflow: hidden; } .fill { height: 100%; border-radius: 9999px; }
+    .blue-bg { background: #3b82f6; } .gray-bg { background: #9ca3af; }
+  

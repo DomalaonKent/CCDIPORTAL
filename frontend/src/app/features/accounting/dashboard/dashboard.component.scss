@@ -1,0 +1,12 @@
+    .between { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin-bottom: 1rem; }
+    .small { padding: .375rem .75rem; font-size: .75rem; }
+    .mini { border: 1px solid var(--border); background: var(--muted); border-radius: .75rem; padding: 1rem; }
+    .big { font-size: 1.5rem; font-weight: 700; }
+    .acts { margin-top: 1rem; } .strong { font-weight: 600; } .mb { margin-bottom: 1rem; }
+    .bars { display: flex; flex-direction: column; gap: .625rem; }
+    .tabs { display: flex; border-bottom: 1px solid var(--border); background: rgb(0 0 0 / .02); border-radius: 1rem 1rem 0 0; overflow-x: auto; }
+    .tabs button { border: 0; background: transparent; padding: .75rem 1.25rem; font: inherit; font-size: .875rem; font-weight: 500; color: var(--muted-foreground); cursor: pointer; border-bottom: 2px solid transparent; white-space: nowrap; }
+    .tabs button:hover { color: var(--foreground); }
+    .tabs button.on { color: #1d4ed8; background: #fff; border-bottom-color: #2563eb; }
+    .track { flex: 1; }
+  

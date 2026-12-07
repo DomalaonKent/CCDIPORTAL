@@ -1,0 +1,91 @@
+    <div class="page">
+      <div class="card">
+        <div class="header">
+          <h1>CCDI Account Portal</h1>
+          <p>Registration Status Tracker</p>
+        </div>
+
+        @if (reg(); as r) {
+          <div class="body">
+            <div class="status-box" [class]="'status-box ' + config().boxClass">
+              <span [class]="'ic ' + config().iconClass"><app-icon [name]="config().icon" [size]="20" /></span>
+              <div>
+                <p class="headline">{{ config().headline }}</p>
+                <p class="bodytext">{{ config().body }}</p>
+              </div>
+            </div>
+
+            <div>
+              <p class="cap">Progress</p>
+              <ol class="steps">
+                @for (s of steps(); track s.label) {
+                  <li>
+                    <span class="dot" [class.done]="s.done" [class.active]="!s.done && s.active">
+                      @if (s.done) { <app-icon name="circle-check" [size]="14" /> }
+                      @else if (s.active) { <app-icon name="clock" [size]="14" /> }
+                      @else { <span class="tiny"></span> }
+                    </span>
+                    <p class="step-label" [class.done]="s.done" [class.active]="!s.done && s.active">{{ s.label }}</p>
+                  </li>
+                }
+              </ol>
+            </div>
+
+            @if (r.status === 'rejected' && r.rejection_reason) {
+              <div class="note red">
+                <p class="note-title">Reason for rejection:</p>
+                <p>{{ r.rejection_reason }}</p>
+              </div>
+            }
+            @if (r.status === 'needs_revision' && r.revision_notes) {
+              <div class="note orange">
+                <p class="note-title">Revision requested:</p>
+                <p>{{ r.revision_notes }}</p>
+                <p class="note-small">Check your email for a link to update your registration.</p>
+              </div>
+            }
+
+            <div class="details">
+              <p class="cap">Registration Details</p>
+              <div class="grid">
+                <span class="k">Name</span><span class="val">{{ r.full_name }}</span>
+                <span class="k">Email</span><span class="val">{{ r.email }}</span>
+                <span class="k">Course</span><span class="val">{{ r.course }}</span>
+                <span class="k">Year Level</span><span class="val">{{ r.year_level }}</span>
+                <span class="k">Submitted</span><span class="val">{{ r.submitted_at | date: 'MMM d, y, h:mm a' }}</span>
+                @if (r.reviewed_at) {
+                  <span class="k">Reviewed</span><span class="val">{{ r.reviewed_at | date: 'MMM d, y, h:mm a' }}</span>
+                }
+              </div>
+            </div>
+
+            <div class="token">
+              <p class="token-note">Your tracking token — save this to check your status later.</p>
+              <div class="token-row">
+                <code>{{ r.tracking_token }}</code>
+                <button type="button" (click)="copyToken(r.tracking_token)">
+                  <app-icon name="copy" [size]="14" /> {{ copied() ? 'Copied!' : 'Copy' }}
+                </button>
+              </div>
+            </div>
+
+            <div class="actions">
+              @if (r.status === 'approved') { <a routerLink="/login" class="btn primary">Log in to the Portal</a> }
+              @if (r.status === 'rejected') { <a routerLink="/register" class="btn primary">Submit a New Registration</a> }
+              <a [href]="'mailto:' + r.email" class="btn outline"><app-icon name="mail" [size]="16" /> Contact Accounting</a>
+            </div>
+          </div>
+        } @else if (notFound()) {
+          <div class="body">
+            <p class="headline">Registration not found.</p>
+            <p class="bodytext">Please check your tracking token and try again.</p>
+            <a routerLink="/register" class="btn primary">Go to Registration</a>
+          </div>
+        } @else {
+          <div class="body"><p class="bodytext">Loading…</p></div>
+        }
+      </div>
+
+      <p class="copy">© {{ year }} Computer Communication Development Institute</p>
+    </div>
+  

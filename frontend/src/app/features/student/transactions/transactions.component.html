@@ -1,0 +1,142 @@
+    <app-shell>
+      <div class="wrap">
+        <div class="hero">
+          <div>
+            <p class="eyebrow">Student Portal</p>
+            <h1>Transaction History</h1>
+            <p class="sub">All your payments, charges and their verification status.</p>
+          </div>
+          <a class="btn red" routerLink="/student/payment"><app-icon name="upload" [size]="16" /> Make Payment</a>
+        </div>
+
+        @if (data(); as p) {
+          <div class="grid4">
+            <div class="stat t-green"><p class="cap">Total Paid</p><p class="val green">{{ peso(p.summary.total_paid) }}</p><p class="xs muted">Verified payments</p></div>
+            <div class="stat t-blue"><p class="cap">Awaiting Verification</p><p class="val blue">{{ peso(p.summary.pending_amount) }}</p><p class="xs muted">Pending with accounting</p></div>
+            <div class="stat t-red"><p class="cap">Rejected</p><p class="val" [class.red]="p.summary.failed_count > 0">{{ p.summary.failed_count }}</p><p class="xs muted">{{ p.summary.failed_count ? 'Please resubmit with a clearer proof' : 'No rejected payments' }}</p></div>
+            <div class="stat t-blue"><p class="cap">Records</p><p class="val">{{ p.summary.count }}</p><p class="xs muted">All transactions</p></div>
+          </div>
+        }
+
+        <div class="card">
+          <div class="filters">
+            <input class="ui-input grow" type="search" placeholder="Search reference, OR number or description…" [value]="q()" (input)="onSearch(v($event))" />
+            <select class="ui-select" (change)="setKind(v($event))">
+              <option value="">All types</option>
+              @for (k of kinds; track k[0]) { <option [value]="k[0]">{{ k[1] }}</option> }
+            </select>
+            <select class="ui-select" (change)="setStatus(v($event))">
+              <option value="">All statuses</option>
+              @for (s of statuses; track s[0]) { <option [value]="s[0]">{{ s[1] }}</option> }
+            </select>
+          </div>
+
+          @if (error()) {
+            <div class="empty">{{ error() }}</div>
+          } @else if (!data()) {
+            <div class="empty">Loading…</div>
+          } @else if (!data()!.items.length) {
+            <div class="scroll-empty"><b>No transactions found</b><br />{{ filtered() ? 'Try changing your filters.' : 'Payments you make will appear here.' }}</div>
+          } @else {
+            <div class="tbl-wrap" style="border:0;border-radius:0">
+              <table class="tbl">
+                <thead>
+                  <tr><th>Date</th><th>Reference / OR No.</th><th>Description</th><th>Method</th><th class="r">Amount</th><th class="c">Status</th><th class="c"></th></tr>
+                </thead>
+                <tbody>
+                  @for (t of data()!.items; track t.id) {
+                    <tr class="click" (click)="open(t.id)">
+                      <td>{{ date(t.created_at) }}</td>
+                      <td>
+                        <span class="mono">{{ t.or_number || t.reference }}</span>
+                        @if (t.or_number) { <p class="xs muted mono">{{ t.reference }}</p> }
+                      </td>
+                      <td>{{ t.description || kind(t.kind) }}</td>
+                      <td>{{ channel(t.payment_channel) }}</td>
+                      <td class="r"><b>{{ peso(t.amount) }}</b></td>
+                      <td class="c"><span class="badge" [class]="'badge ' + status(t.status).cls">{{ status(t.status).label }}</span></td>
+                      <td class="c"><button type="button" class="btn blue-soft sm2" (click)="open(t.id); $event.stopPropagation()">View</button></td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+            <div class="pager">
+              <span>{{ data()!.total }} record(s) · Page {{ data()!.page }} of {{ data()!.pages }}</span>
+              <div>
+                <button type="button" class="btn sm2" [disabled]="data()!.page <= 1" (click)="go(data()!.page - 1)"><app-icon name="chevron-left" [size]="14" /> Prev</button>
+                <button type="button" class="btn sm2" [disabled]="data()!.page >= data()!.pages" (click)="go(data()!.page + 1)">Next <app-icon name="chevron-right" [size]="14" /></button>
+              </div>
+            </div>
+          }
+        </div>
+      </div>
+
+      <!-- Detail drawer -->
+      @if (sel(); as t) {
+        <div class="overlay" (click)="close()">
+          <div class="drawer" (click)="$event.stopPropagation()">
+            <div class="d-head">
+              <div>
+                <p class="xs muted">Transaction</p>
+                <h2 class="mono-h">{{ t.or_number || t.reference }}</h2>
+              </div>
+              <button type="button" class="x" (click)="close()" aria-label="Close"><app-icon name="circle-x" [size]="22" /></button>
+            </div>
+            <div class="d-body">
+              <div class="d-amt">
+                <p class="xs">{{ kind(t.kind) }}</p>
+                <p class="big">{{ peso(t.amount) }}</p>
+                <span class="badge" [class]="'badge ' + status(t.status).cls">{{ status(t.status).label }}</span>
+              </div>
+
+              @if (t.status === 'failed') {
+                <div class="alert red"><app-icon name="triangle-alert" [size]="18" /><div><p class="t">Payment rejected</p><p>{{ t.rejection_reason || 'Accounting could not verify this payment.' }}</p><p class="xs" style="margin-top:.25rem">You can submit a new payment for the same term.</p></div></div>
+              } @else if (t.status === 'awaiting_approval') {
+                <div class="alert blue"><app-icon name="clock" [size]="18" /><div><p>Accounting is verifying your proof of payment.</p></div></div>
+              } @else if (t.status === 'awaiting_proof') {
+                <div class="alert red"><app-icon name="triangle-alert" [size]="18" /><div><p class="t">Proof of payment needed</p><p>Accounting cannot see this payment until you upload your receipt.</p></div></div>
+              }
+
+              <div class="kvl">
+                <div><span>System Reference</span><b class="mono">{{ t.reference }}</b></div>
+                @if (t.or_number) { <div><span>OR Number</span><b class="mono">{{ t.or_number }}</b></div> }
+                @if (t.bank_reference) { <div><span>Payment Reference No.</span><b class="mono">{{ t.bank_reference }}</b></div> }
+                <div><span>Method</span><b>{{ channel(t.payment_channel) }}</b></div>
+                @if (t.term_name) { <div><span>Payment Term</span><b>{{ t.term_name }}</b></div> }
+                @if (t.declared_paid_date) { <div><span>Payment Date</span><b>{{ date(t.declared_paid_date) }}</b></div> }
+                <div><span>Submitted</span><b>{{ date(t.created_at) }}</b></div>
+                @if (t.paid_at) { <div><span>Verified</span><b>{{ date(t.paid_at) }}{{ t.approved_by ? ' by ' + t.approved_by : '' }}</b></div> }
+                @if (t.notes) { <div class="full"><span>Notes</span><b>{{ t.notes }}</b></div> }
+              </div>
+
+              @if (t.allocation.length) {
+                <p class="sec">How this payment was applied</p>
+                <div class="alloc">
+                  @for (l of t.allocation; track l.term_id) {
+                    <div class="al">
+                      <div class="alr"><b>{{ l.term_name }}</b><b class="blue">−{{ peso(l.applied) }}</b></div>
+                      @if (l.carried_forward > 0) { <p class="xs">↪ {{ peso(l.carried_forward) }} carried forward to <b>{{ l.carried_to_term }}</b></p> }
+                      @else if (l.status_after === 'paid') { <p class="xs green">Fully paid</p> }
+                      @else { <p class="xs">{{ peso(l.balance_after) }} remaining</p> }
+                    </div>
+                  }
+                </div>
+              }
+
+              @if (actionError()) { <div class="alert red"><div>{{ actionError() }}</div></div> }
+
+              <div class="d-actions">
+                @if (t.has_proof) { <button type="button" class="btn blue-soft" (click)="viewProof(t.id)">View proof of payment</button> }
+                @if (t.status === 'awaiting_proof') {
+                  <label class="btn red"><app-icon name="upload" [size]="15" /> {{ busy() ? 'Uploading…' : 'Upload proof' }}<input type="file" accept=".jpg,.jpeg,.png,.pdf" hidden (change)="upload(t.id, $event)" /></label>
+                  <button type="button" class="btn outline-red" [disabled]="busy()" (click)="cancel(t.id)">Cancel payment</button>
+                }
+                @if (t.status === 'paid') { <button type="button" class="btn" (click)="print()">Print receipt</button> }
+              </div>
+            </div>
+          </div>
+        </div>
+      }
+    </app-shell>
+  

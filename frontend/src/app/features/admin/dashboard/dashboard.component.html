@@ -1,0 +1,72 @@
+    <app-shell>
+      <div class="wrap">
+        <div class="head">
+          <div>
+            <h1>Admin Dashboard</h1>
+            <p class="sub">Welcome to your administration center</p>
+          </div>
+        </div>
+
+        @if (error()) {
+          <div class="card empty">{{ error() }}</div>
+        } @else {
+          <div class="grid4">
+            <div class="stat">
+              <p class="cap">Total Admins</p>
+              <p class="val">{{ d()?.total_admins ?? 0 }}</p>
+              <p class="xs muted">{{ d()?.active_admins ?? 0 }} active</p>
+            </div>
+            <div class="stat">
+              <p class="cap">Total Users</p>
+              <p class="val">{{ d()?.total_users ?? 0 }}</p>
+              <p class="xs muted">{{ d()?.total_students ?? 0 }} students</p>
+            </div>
+            <div class="stat">
+              <p class="cap">Pending Registrations</p>
+              <p class="val" [class.amber]="(d()?.pending_registrations ?? 0) > 0">{{ d()?.pending_registrations ?? 0 }}</p>
+              <p class="xs muted">Waiting for review</p>
+            </div>
+            <div class="stat">
+              <p class="cap">System Status</p>
+              <p class="val green">Operational</p>
+              <p class="xs muted">All systems healthy</p>
+            </div>
+          </div>
+
+          <div class="grid2">
+            <div class="card pad">
+              <h2>Quick Actions</h2>
+              <p class="xs muted sp">Common administrative tasks</p>
+              <div class="grid2 tiles">
+                <a routerLink="/registrations" class="tile">Registration Approvals</a>
+                <span class="tile off">View Staffs <span class="soon">Soon</span></span>
+                <span class="tile off">Manage Notifications <span class="soon">Soon</span></span>
+                <span class="tile off">Student Archive <span class="soon">Soon</span></span>
+              </div>
+            </div>
+
+            <div class="card pad">
+              <div class="between">
+                <h2>System Status</h2>
+                <span class="badge b-green">Real-time</span>
+              </div>
+              <div class="ok-box">
+                <p class="sm strong">All Systems Operational</p>
+                <p class="xs">All services are running normally</p>
+              </div>
+              <div class="svc">
+                @for (s of services; track s) {
+                  <div class="svc-row"><span><i class="dot"></i>{{ s }}</span><span class="badge b-green">Online</span></div>
+                }
+              </div>
+              <p class="cap sp2">Admin Roles</p>
+              <div class="meter"><span>Active Admins</span><b>{{ d()?.active_admins ?? 0 }}</b></div>
+              <div class="track"><div class="fill blue-bg" [style.width.%]="activePct()"></div></div>
+              <div class="meter"><span>Inactive Admins</span><b>{{ d()?.inactive_admins ?? 0 }}</b></div>
+              <div class="track"><div class="fill gray-bg" [style.width.%]="inactivePct()"></div></div>
+            </div>
+          </div>
+        }
+      </div>
+    </app-shell>
+  

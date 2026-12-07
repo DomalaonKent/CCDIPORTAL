@@ -1,0 +1,21 @@
+.tile.pay { color: #fff; border: 0; background: linear-gradient(135deg, #b91c1c, #dc2626); } a.tile.pay:hover { background: linear-gradient(135deg, #991b1b, #b91c1c); color: #fff; }
+    
+    .banner { display: flex; align-items: flex-start; justify-content: space-between; gap: 1rem; flex-wrap: wrap; border-radius: 1rem; padding: 1.5rem; color: #fff; box-shadow: 0 4px 6px -1px rgb(0 0 0 / .1);
+      background: linear-gradient(135deg, hsl(220 85% 18%) 0%, hsl(215 80% 28%) 60%, hsl(210 75% 35%) 100%); }
+    .banner h1 { color: #fff; font-size: 1.5rem; } .b-small { font-size: .75rem; color: #bfdbfe; margin-bottom: .125rem; }
+    .b-sub { margin-top: .25rem; font-size: .875rem; color: rgb(219 234 254 / .85); } .b-right { text-align: right; }
+    .b-big { font-size: 1.875rem; font-weight: 800; }
+    .info { display: flex; align-items: center; gap: .75rem; border: 1px solid #bfdbfe; background: #eff6ff; color: #1e40af; border-radius: .75rem; padding: .75rem 1rem; font-size: .875rem; }
+    .pulse { width: .5rem; height: .5rem; border-radius: 9999px; background: #3b82f6; }
+    .side { display: flex; flex-direction: column; gap: 1rem; } .mb { margin-bottom: .875rem; }
+    .stack { display: flex; flex-direction: column; gap: .625rem; } .ctr { text-align: center; }
+    .strong2 { font-weight: 600; }
+    .due { border: 1px solid; border-radius: .75rem; padding: 1rem; }
+    .due.red { border-color: #fecaca; background: #fef2f2; color: #b91c1c; } .due.amber { border-color: #fde68a; background: #fffbeb; color: #b45309; }
+    .due.green { border-color: #a7f3d0; background: #ecfdf5; color: #047857; } .due.neutral { border-color: #e5e7eb; background: #f9fafb; color: #374151; }
+    .due-top { display: flex; align-items: flex-start; justify-content: space-between; gap: .5rem; } .due-amt { font-size: 1.5rem; font-weight: 800; }
+    .due-bottom { display: flex; align-items: center; justify-content: space-between; margin-top: .75rem; padding-top: .75rem; border-top: 1px solid currentColor; }
+    .due-bottom .muted { color: inherit; opacity: .75; } .pill { background: rgb(0 0 0 / .08); border-radius: .5rem; padding: .25rem .625rem; font-size: .75rem; font-weight: 600; }
+    .good { display: flex; flex-direction: column; align-items: center; gap: .5rem; padding: 1.5rem; text-align: center; background: #ecfdf5; color: #047857; }
+    .warn { border: 1px solid #fcd34d; background: #fffbeb; color: #92400e; border-radius: .75rem; padding: 1rem; font-size: .75rem; }
+  

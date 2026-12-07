@@ -1,0 +1,67 @@
+    <app-shell>
+    <main>
+      <div class="top">
+        <div>
+          <h1>Registration Approvals</h1>
+          <p class="sub">Review student sign-ups. Approving creates the student account.</p>
+        </div>
+        <input class="ui-input search" type="search" placeholder="Search name, email, token…" (input)="onSearch($any($event.target).value)" />
+      </div>
+
+      @if (flash()) {
+        <div class="flash" role="status"><app-icon name="circle-check" [size]="16" /> {{ flash() }}</div>
+      }
+
+      <div class="tabs">
+        @for (t of tabs; track t.key) {
+          <button type="button" [class.on]="status() === t.key" (click)="setStatus(t.key)">
+            {{ t.label }} <span class="pill">{{ data()?.counts?.[t.key] ?? 0 }}</span>
+          </button>
+        }
+      </div>
+
+      <div class="card">
+        @if (error()) {
+          <p class="empty err">{{ error() }}</p>
+        } @else if (loading() && !data()) {
+          <p class="empty">Loading…</p>
+        } @else if (!data()?.data?.length) {
+          <p class="empty">No registrations found.</p>
+        } @else {
+          <div class="scroll">
+            <table>
+              <thead>
+                <tr><th>Applicant</th><th>Course</th><th>Type</th><th>Submitted</th><th>Status</th><th></th></tr>
+              </thead>
+              <tbody>
+                @for (r of data()!.data; track r.id) {
+                  <tr>
+                    <td>
+                      <p class="name">{{ r.full_name }}</p>
+                      <p class="muted">{{ r.email }}</p>
+                    </td>
+                    <td>
+                      <p>{{ r.course }}</p>
+                      <p class="muted">{{ r.year_level }}</p>
+                    </td>
+                    <td class="cap">{{ r.student_type }}</td>
+                    <td class="nowrap">{{ r.submitted_at | date: 'MMM d, y, h:mm a' }}</td>
+                    <td><span class="badge" [class]="'badge ' + r.status">{{ r.status_label }}</span></td>
+                    <td class="right"><a [routerLink]="['/registrations', r.id]" class="review">Review</a></td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+          <div class="pager">
+            <span class="muted">{{ data()!.total }} result(s) · Page {{ data()!.page }} of {{ pages() }}</span>
+            <div>
+              <button type="button" [disabled]="page() <= 1" (click)="go(page() - 1)">Previous</button>
+              <button type="button" [disabled]="page() >= pages()" (click)="go(page() + 1)">Next</button>
+            </div>
+          </div>
+        }
+      </div>
+    </main>
+    </app-shell>
+  

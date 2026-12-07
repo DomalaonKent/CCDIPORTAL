@@ -1,0 +1,18 @@
+    <div class="page">
+      <div class="inner" [class.wide]="wide()">
+        <a routerLink="/" class="logo-link"><app-logo /></a>
+
+        <div class="card" [class.card-wide]="wide()">
+          <div class="head">
+            <h1>{{ title() }}</h1>
+            @if (description()) {
+              <p>{{ description() }}</p>
+            }
+          </div>
+          <ng-content />
+        </div>
+
+        <p class="copy">© {{ year }} CCDI Account Portal. All rights reserved.</p>
+      </div>
+    </div>
+  

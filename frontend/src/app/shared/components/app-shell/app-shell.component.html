@@ -1,0 +1,24 @@
+    <div class="shell">
+      <aside>
+        <a [routerLink]="home()" class="brand">
+          <span class="box"><img src="/images/logo.png" alt="" /></span>
+          <span>CCDI Account Portal</span>
+        </a>
+        <nav>
+          @for (n of nav(); track n.label) {
+            @if (n.link) {
+              <a [routerLink]="n.link" routerLinkActive="on" [routerLinkActiveOptions]="{ exact: !!n.exact }">{{ n.label }}</a>
+            } @else {
+              <span class="off">{{ n.label }} <i>Soon</i></span>
+            }
+          }
+        </nav>
+        <div class="user">
+          <p class="name">{{ auth.user()?.name }}</p>
+          <p class="role">{{ roleLabel() }}</p>
+          <button type="button" (click)="auth.logout()">Sign out</button>
+        </div>
+      </aside>
+      <main><ng-content /></main>
+    </div>
+  

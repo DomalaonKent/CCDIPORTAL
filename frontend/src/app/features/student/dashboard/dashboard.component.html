@@ -1,0 +1,120 @@
+    <app-shell>
+      <div class="wrap">
+        <!-- Welcome banner -->
+        <div class="banner">
+          <div>
+            <p class="b-small">Student Portal</p>
+            <h1>Welcome back, {{ auth.user()?.name ?? 'Student' }}</h1>
+            <p class="b-sub">Here's your financial overview and important updates</p>
+          </div>
+          <div class="b-right">
+            <p class="b-small">Remaining Balance</p>
+            <p class="b-big">{{ peso(stats().remaining_balance) }}</p>
+          </div>
+        </div>
+
+        @if (error()) {
+          <div class="card empty">{{ error() }}</div>
+        } @else if (d()) {
+          @if (hasAwaiting()) {
+            <div class="info"><span class="pulse"></span><p><b>Checking for updates…</b> Your payment is awaiting verification.</p></div>
+          }
+
+          <div class="grid4">
+            <div class="stat"><p class="cap">Total Assessment</p><p class="val">{{ peso(stats().total_fees) }}</p><p class="xs muted">Current semester</p></div>
+            <div class="stat"><p class="cap">Total Paid</p><p class="val green">{{ peso(stats().total_paid) }}</p><p class="xs muted">Current semester</p></div>
+            <div class="stat">
+              <p class="cap">Remaining</p>
+              <p class="val" [class.red]="stats().remaining_balance > 0" [class.green]="stats().remaining_balance === 0">{{ peso(stats().remaining_balance) }}</p>
+              <p class="xs muted">Outstanding balance</p>
+            </div>
+            <div class="stat">
+              <p class="cap">Pending Terms</p>
+              <p class="val" [class.amber]="stats().pending_charges_count > 0">{{ stats().pending_charges_count }}</p>
+              <p class="xs muted">{{ stats().pending_charges_count === 0 ? 'All settled' : 'Awaiting payment' }}</p>
+            </div>
+          </div>
+
+          <div class="main3">
+            <!-- Recent transactions -->
+            <div class="card">
+              <div class="card-head">
+                <h2>Recent Transactions</h2>
+                <a class="btn blue-soft sm2" routerLink="/student/transactions">View All</a>
+              </div>
+              @if (!d()!.recentTransactions.length) {
+                <div class="empty"><b>No transactions yet</b><br />Payments you make will appear here</div>
+              } @else {
+                <div class="rows">
+                  @for (t of d()!.recentTransactions; track t.id) {
+                    <div class="row">
+                      <div class="l">
+                        <p class="name">{{ typeLabel(t.type) }}</p>
+                        <p class="xs muted"><b>{{ t.or_number ? 'OR No.' : 'Ref' }}</b> {{ t.or_number || t.reference }} · {{ date(t.created_at) }}</p>
+                      </div>
+                      <div class="r">
+                        <p class="amt">{{ peso(t.amount) }}</p>
+                        <span class="badge" [class]="'badge ' + status(t.status).cls">{{ status(t.status).label }}</span>
+                      </div>
+                    </div>
+                  }
+                </div>
+              }
+            </div>
+
+            <!-- Right column -->
+            <div class="side">
+              <div class="card pad">
+                <h2 class="mb">Quick Actions</h2>
+                <div class="stack">
+                  <a class="tile ctr" routerLink="/student/account">View Account</a>
+                  <a class="tile ctr pay" routerLink="/student/payment">Make Payment</a>
+                  <a class="tile ctr" routerLink="/student/transactions">Transaction History</a>
+                </div>
+              </div>
+
+              @if (next(); as n) {
+                <div class="card">
+                  <div class="card-head"><h2>Next Payment Due</h2></div>
+                  <div class="pad">
+                    <div class="due" [class]="'due ' + n.tone">
+                      <div class="due-top">
+                        <div>
+                          <p class="xs strong2">{{ n.term_name }}</p>
+                          <p class="due-amt">{{ peso(n.balance) }}</p>
+                        </div>
+                        <app-icon [name]="n.tone === 'green' ? 'circle-check' : n.tone === 'neutral' ? 'clock' : 'triangle-alert'" [size]="20" />
+                      </div>
+                      <div class="due-bottom">
+                        <div><p class="xs muted">Due date</p><p class="sm strong2">{{ n.due_date ? date(n.due_date) : 'Not yet set' }}</p></div>
+                        @if (n.days !== null) {
+                          <span class="pill">{{ n.days >= 0 ? n.days + ' day' + (n.days !== 1 ? 's' : '') + ' left' : (-n.days) + ' day' + (n.days !== -1 ? 's' : '') + ' overdue' }}</span>
+                        }
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              } @else if (d()!.latestAssessment) {
+                <div class="card good">
+                  <app-icon name="circle-check" [size]="26" />
+                  <p class="strong2">Account in Good Standing</p>
+                  <p class="xs">All payments are current. No action required.</p>
+                </div>
+              } @else {
+                <div class="card pad">
+                  <p class="sm strong2">No assessment yet</p>
+                  <p class="xs muted">The Accounting office will assess your fees. They will show up here once ready.</p>
+                </div>
+              }
+
+              @if (!consistent()) {
+                <div class="warn"><b>⚠ Note:</b> There is a discrepancy in your financial data. Please contact the accounting office if this persists.</div>
+              }
+            </div>
+          </div>
+        } @else {
+          <div class="card empty">Loading…</div>
+        }
+      </div>
+    </app-shell>
+  

@@ -1,0 +1,79 @@
+    <app-shell>
+      <div class="wrap">
+        <div class="hero">
+          <div>
+            <p class="eyebrow">Accounting</p>
+            <h1>Payment Approvals</h1>
+            <p class="sub">Check each student's proof of payment, then approve or reject it.</p>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="tabs">
+            @for (t of tabs; track t[0]) {
+              <button type="button" [class.on]="status() === t[0]" (click)="setTab(t[0])">
+                {{ t[1] }}
+                @if (t[0] !== 'all' && count(t[0]) > 0) { <span class="count" [class.r]="t[0] === 'awaiting_approval'">{{ count(t[0]) }}</span> }
+              </button>
+            }
+          </div>
+          <div class="filters">
+            <input class="ui-input grow" type="search" placeholder="Search student name, number or reference…" (input)="onSearch(v($event))" />
+          </div>
+
+          @if (msg()) { <div class="alert" [class.green]="ok()" [class.red]="!ok()" style="margin:1rem 1.25rem 0"><div>{{ msg() }}</div></div> }
+
+          @if (!data()) {
+            <div class="empty">Loading…</div>
+          } @else if (!data()!.items.length) {
+            <div class="scroll-empty"><b>Nothing here</b><br />No payments in this list.</div>
+          } @else {
+            <div class="tbl-wrap" style="border:0;border-radius:0">
+              <table class="tbl">
+                <thead>
+                  <tr><th>Submitted</th><th>Student</th><th>Term</th><th>Method / Ref No.</th><th class="r">Amount</th><th class="c">Status</th><th class="c">Actions</th></tr>
+                </thead>
+                <tbody>
+                  @for (p of data()!.items; track p.id) {
+                    <tr>
+                      <td>{{ date(p.created_at) }}</td>
+                      <td><b>{{ p.student_name }}</b><p class="xs muted mono">{{ p.student_number }}{{ p.course ? ' · ' + p.course : '' }}</p></td>
+                      <td>{{ p.term_name || '—' }}</td>
+                      <td>{{ channel(p.payment_channel) }}<p class="xs muted mono">{{ p.bank_reference || '—' }}</p></td>
+                      <td class="r"><b>{{ peso(p.amount) }}</b></td>
+                      <td class="c"><span class="badge" [class]="'badge ' + st(p.status).cls">{{ st(p.status).label }}</span>@if (p.or_number) { <p class="xs muted mono">{{ p.or_number }}</p> }</td>
+                      <td class="c">
+                        <div class="acts">
+                          @if (p.has_proof) { <button type="button" class="btn blue-soft sm2" (click)="proof(p)">Proof</button> }
+                          @if (p.status === 'awaiting_approval') {
+                            <button type="button" class="btn primary sm2" [disabled]="busy() === p.id" (click)="approve(p)">{{ busy() === p.id ? '…' : 'Approve' }}</button>
+                            <button type="button" class="btn outline-red sm2" [disabled]="busy() === p.id" (click)="startReject(p)">Reject</button>
+                          }
+                        </div>
+                        @if (rejecting() === p.id) {
+                          <div class="rej">
+                            <input class="ui-input" type="text" maxlength="500" placeholder="Reason (the student will see this)" [value]="reason()" (input)="reason.set(v($event))" />
+                            <button type="button" class="btn red sm2" (click)="reject(p)">Confirm</button>
+                            <button type="button" class="btn sm2" (click)="rejecting.set(null)">Cancel</button>
+                          </div>
+                        } @else if (p.status === 'failed' && p.rejection_reason) {
+                          <p class="xs red" style="margin-top:.25rem">{{ p.rejection_reason }}</p>
+                        }
+                      </td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+            <div class="pager">
+              <span>{{ data()!.total }} record(s) · Page {{ data()!.page }} of {{ data()!.pages }}</span>
+              <div>
+                <button type="button" class="btn sm2" [disabled]="data()!.page <= 1" (click)="go(data()!.page - 1)"><app-icon name="chevron-left" [size]="14" /> Prev</button>
+                <button type="button" class="btn sm2" [disabled]="data()!.page >= data()!.pages" (click)="go(data()!.page + 1)">Next <app-icon name="chevron-right" [size]="14" /></button>
+              </div>
+            </div>
+          }
+        </div>
+      </div>
+    </app-shell>
+  

@@ -1,0 +1,17 @@
+    .click { cursor: pointer; }
+    .overlay { position: fixed; inset: 0; z-index: 50; background: rgb(15 23 42 / .45); display: flex; justify-content: flex-end; }
+    .drawer { width: min(30rem, 100%); height: 100%; background: #fff; display: flex; flex-direction: column; box-shadow: -8px 0 24px rgb(0 0 0 / .15); border-left: 4px solid #dc2626; }
+    .d-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 1rem; padding: 1.25rem 1.5rem; background: linear-gradient(135deg, hsl(220 85% 18%), hsl(215 80% 30%)); color: #fff; }
+    .d-head .muted { color: #bfdbfe; } .mono-h { font-size: 1rem; font-weight: 700; font-family: ui-monospace, Menlo, monospace; word-break: break-all; }
+    .x { border: 0; background: none; color: #fff; cursor: pointer; opacity: .8; } .x:hover { opacity: 1; }
+    .d-body { padding: 1.25rem 1.5rem; display: flex; flex-direction: column; gap: 1rem; overflow-y: auto; }
+    .d-amt { text-align: center; padding: 1rem; border-radius: .875rem; background: #eff6ff; border: 1px solid #bfdbfe; display: flex; flex-direction: column; align-items: center; gap: .25rem; }
+    .d-amt .big { font-size: 1.875rem; font-weight: 800; color: #1e3a8a; }
+    .kvl { display: grid; grid-template-columns: 1fr 1fr; gap: .875rem 1rem; font-size: .875rem; }
+    .kvl span { display: block; font-size: .6875rem; text-transform: uppercase; letter-spacing: .05em; color: var(--muted-foreground); margin-bottom: .125rem; }
+    .kvl b { font-weight: 600; word-break: break-word; } .kvl .full { grid-column: 1 / -1; }
+    .alloc { display: flex; flex-direction: column; gap: .5rem; } .al { border: 1px solid #bfdbfe; background: #eff6ff; border-radius: .625rem; padding: .625rem .75rem; font-size: .875rem; }
+    .alr { display: flex; justify-content: space-between; }
+    .d-actions { display: flex; flex-wrap: wrap; gap: .5rem; padding-top: .5rem; border-top: 1px solid var(--border); }
+    @media print { .overlay { position: static; background: none; } .drawer { width: 100%; box-shadow: none; } .d-actions, .x { display: none; } }
+  

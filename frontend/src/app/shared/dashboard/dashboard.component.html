@@ -1,0 +1,10 @@
+    <header>
+      <strong>CCDI Portal</strong>
+      <span class="who">{{ auth.user()?.name }} · {{ title }}</span>
+      <button type="button" (click)="auth.logout()">Sign out</button>
+    </header>
+    <main>
+      <h1>{{ title }} dashboard</h1>
+      <p>Logged in as {{ auth.user()?.email }}. Modules will appear here.</p>
+    </main>
+  

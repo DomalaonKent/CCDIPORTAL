@@ -1,0 +1,100 @@
+    <app-shell>
+    <main>
+      <a routerLink="/registrations" class="back"><app-icon name="chevron-left" [size]="16" /> Back to list</a>
+
+      @if (reg(); as r) {
+        <div class="head">
+          <div>
+            <h1>{{ name(r) }}</h1>
+            <p class="muted">Token: <code>{{ r.tracking_token }}</code> · Submitted {{ r.submitted_at | date: 'MMM d, y, h:mm a' }}</p>
+          </div>
+          <div class="actions">
+            <span [class]="'badge ' + r.status">{{ r.status_label }}</span>
+            @if (isOpen()) {
+              <button type="button" class="btn reject" [disabled]="busy()" (click)="showReject.set(true)">
+                <app-icon name="circle-x" [size]="16" /> Reject
+              </button>
+              <button type="button" class="btn approve" [disabled]="busy()" (click)="approve()">
+                @if (busy()) { <app-icon name="loader" [size]="16" /> } @else { <app-icon name="circle-check" [size]="16" /> }
+                Approve
+              </button>
+            }
+          </div>
+        </div>
+
+        @if (actionError()) { <div class="note red" role="alert">{{ actionError() }}</div> }
+        @if (r.rejection_reason) {
+          <div class="note red"><strong>Rejection reason:</strong> {{ r.rejection_reason }}@if (r.reviewer_name) { — by {{ r.reviewer_name }} }</div>
+        }
+
+        <div class="grid">
+          <section class="card">
+            <h2>Personal Information</h2>
+            <dl>
+              <dt>Full name</dt><dd>{{ name(r) }}</dd>
+              <dt>Gender</dt><dd>{{ r.gender ?? '—' }}</dd>
+              <dt>Birthdate</dt><dd>{{ r.birthdate | date: 'MMMM d, y' }}</dd>
+              <dt>Civil status</dt><dd>{{ r.civil_status ?? '—' }}</dd>
+              <dt>Contact no.</dt><dd>{{ r.contact_number }}</dd>
+              <dt>Email</dt><dd class="break">{{ r.email }}</dd>
+              <dt>Address</dt><dd>{{ address(r) || '—' }}</dd>
+            </dl>
+          </section>
+
+          <section class="card">
+            <h2>Academic Information</h2>
+            <dl>
+              <dt>Course</dt><dd>{{ r.course }}</dd>
+              <dt>Year level</dt><dd>{{ r.year_level }}</dd>
+              <dt>Semester</dt><dd>{{ r.semester }}</dd>
+              <dt>School year</dt><dd>{{ r.school_year }}</dd>
+              <dt>Student type</dt><dd class="cap">{{ r.student_type }}</dd>
+              <dt>Existing student ID</dt><dd>{{ r.existing_student_id ?? '—' }}</dd>
+            </dl>
+          </section>
+
+          <section class="card">
+            <h2>Guardian &amp; Emergency</h2>
+            <dl>
+              <dt>Guardian</dt><dd>{{ r.guardian_name ?? '—' }}</dd>
+              <dt>Guardian contact</dt><dd>{{ r.guardian_contact ?? '—' }}</dd>
+              <dt>Emergency contact</dt><dd>{{ r.emergency_contact ?? '—' }}</dd>
+            </dl>
+          </section>
+
+          <section class="card">
+            <h2>Documents</h2>
+            <div class="docs">
+              <button type="button" class="doc" [disabled]="!r.has_valid_id" (click)="openDoc('valid_id')">
+                <app-icon name="upload" [size]="16" /> {{ r.has_valid_id ? 'View valid ID' : 'No valid ID uploaded' }}
+              </button>
+              <button type="button" class="doc" [disabled]="!r.has_proof_of_enrollment" (click)="openDoc('proof_of_enrollment')">
+                <app-icon name="upload" [size]="16" /> {{ r.has_proof_of_enrollment ? 'View proof of enrollment' : 'No proof uploaded' }}
+              </button>
+            </div>
+            @if (docError()) { <p class="err">{{ docError() }}</p> }
+          </section>
+        </div>
+      } @else if (error()) {
+        <p class="empty err">{{ error() }}</p>
+      } @else {
+        <p class="empty">Loading…</p>
+      }
+    </main>
+    </app-shell>
+
+    @if (showReject()) {
+      <div class="overlay" (click)="closeReject()">
+        <div class="modal" (click)="$event.stopPropagation()" role="dialog" aria-modal="true">
+          <h2>Reject registration</h2>
+          <p class="muted">The applicant will see this reason on their status page.</p>
+          <textarea class="ui-input area" rows="4" placeholder="Reason (at least 5 characters)" [value]="reason()" (input)="reason.set($any($event.target).value)"></textarea>
+          @if (rejectError()) { <p class="err">{{ rejectError() }}</p> }
+          <div class="modal-actions">
+            <button type="button" class="btn plain" (click)="closeReject()">Cancel</button>
+            <button type="button" class="btn reject solid" [disabled]="busy()" (click)="reject()">Reject</button>
+          </div>
+        </div>
+      </div>
+    }
+  

@@ -1,0 +1,312 @@
+    <app-auth-layout title="Student Registration" description="Submit your registration for Accounting Department review" [wide]="true">
+      <!-- Progress indicator -->
+      <div class="progress">
+        <div class="progress-top">
+          <span class="muted xs medium">Step {{ currentStep() }} of {{ totalSteps }}</span>
+          <span class="xs semibold">{{ stepTitles[currentStep() - 1] }}</span>
+        </div>
+        <div class="bars">
+          @for (s of steps; track s) {
+            <div class="bar" [class.on]="s <= currentStep()"></div>
+          }
+        </div>
+      </div>
+
+      @if (underReview()) {
+        <div class="notice yellow">
+          <strong>Registration already submitted.</strong> Check your tracking token from your submission email.
+        </div>
+      }
+
+      <form [formGroup]="form" (ngSubmit)="submit()" class="stack" novalidate>
+        <!-- STEP 1 -->
+        @if (currentStep() === 1) {
+          <div class="grid-gap">
+            <div class="cols3">
+              <div class="field">
+                <label class="ui-label" for="last_name">Last Name <span class="req">*</span></label>
+                <input id="last_name" class="ui-input" formControlName="last_name" placeholder="Dela Cruz" autocomplete="family-name" />
+                @if (err('last_name')) { <p class="field-error">{{ err('last_name') }}</p> }
+              </div>
+              <div class="field">
+                <label class="ui-label" for="first_name">First Name <span class="req">*</span></label>
+                <input id="first_name" class="ui-input" formControlName="first_name" placeholder="Juan" autocomplete="given-name" />
+                @if (err('first_name')) { <p class="field-error">{{ err('first_name') }}</p> }
+              </div>
+              <div class="field">
+                <label class="ui-label" for="middle_name">Middle Name</label>
+                <input id="middle_name" class="ui-input" formControlName="middle_name" placeholder="Pedro" />
+                @if (err('middle_name')) { <p class="field-error">{{ err('middle_name') }}</p> }
+              </div>
+            </div>
+
+            <div class="cols3">
+              <div class="field">
+                <label class="ui-label" for="suffix">Suffix</label>
+                <select id="suffix" class="ui-select" formControlName="suffix">
+                  <option value="">None</option>
+                  @for (o of suffixes; track o) { <option [value]="o">{{ o }}</option> }
+                </select>
+                @if (err('suffix')) { <p class="field-error">{{ err('suffix') }}</p> }
+              </div>
+              <div class="field">
+                <label class="ui-label" for="gender">Gender</label>
+                <select id="gender" class="ui-select" formControlName="gender">
+                  <option value="">Select</option>
+                  @for (o of genders; track o) { <option [value]="o">{{ o }}</option> }
+                </select>
+                @if (err('gender')) { <p class="field-error">{{ err('gender') }}</p> }
+              </div>
+              <div class="field">
+                <label class="ui-label" for="civil_status">Civil Status</label>
+                <select id="civil_status" class="ui-select" formControlName="civil_status">
+                  <option value="">Select</option>
+                  @for (o of civilStatuses; track o) { <option [value]="o">{{ o }}</option> }
+                </select>
+                @if (err('civil_status')) { <p class="field-error">{{ err('civil_status') }}</p> }
+              </div>
+            </div>
+
+            <div class="cols2">
+              <div class="field">
+                <label class="ui-label" for="birthdate">Birthdate <span class="req">*</span></label>
+                <input id="birthdate" type="date" class="ui-input" formControlName="birthdate" min="1900-01-01" [max]="today" (input)="clampBirthdayYear($event)" />
+                @if (err('birthdate')) { <p class="field-error">{{ err('birthdate') }}</p> }
+              </div>
+              <div class="field">
+                <label class="ui-label" for="contact_number">Contact Number <span class="req">*</span></label>
+                <input id="contact_number" class="ui-input" formControlName="contact_number" placeholder="09171234567" />
+                @if (err('contact_number')) { <p class="field-error">{{ err('contact_number') }}</p> }
+              </div>
+            </div>
+
+            <div class="field">
+              <label class="ui-label" for="email">Email Address <span class="req">*</span></label>
+              <input id="email" type="email" class="ui-input" formControlName="email" placeholder="juan@example.com" autocomplete="email" />
+              @if (err('email')) { <p class="field-error">{{ err('email') }}</p> }
+            </div>
+
+            <div class="notice blue small">
+              <strong>Note:</strong> Your registration will be reviewed by the Accounting Department before your account is activated.
+              You will receive an email notification once a decision is made.
+            </div>
+          </div>
+        }
+
+        <!-- STEP 2 -->
+        @if (currentStep() === 2) {
+          <div class="grid-gap">
+            <div class="field">
+              <span class="ui-label">Student Type <span class="req">*</span></span>
+              <div class="radios">
+                @for (opt of studentTypeOptions; track opt.value) {
+                  <label class="radio">
+                    <input type="radio" formControlName="student_type" [value]="opt.value" />
+                    <span>{{ opt.label }}</span>
+                  </label>
+                }
+              </div>
+              @if (err('student_type')) { <p class="field-error">{{ err('student_type') }}</p> }
+            </div>
+
+            @if (needsExistingId()) {
+              <div class="field">
+                <label class="ui-label" for="existing_student_id">Existing Student ID</label>
+                <input id="existing_student_id" class="ui-input" formControlName="existing_student_id" placeholder="e.g. 2023-0042" />
+                <p class="muted xs">Enter your previous student ID if you have one.</p>
+                @if (err('existing_student_id')) { <p class="field-error">{{ err('existing_student_id') }}</p> }
+              </div>
+            }
+
+            <div class="cols2">
+              <div class="field">
+                <label class="ui-label" for="course">Course <span class="req">*</span></label>
+                <select id="course" class="ui-select" formControlName="course">
+                  <option value="">Select a course</option>
+                  @for (c of courses(); track c) { <option [value]="c">{{ c }}</option> }
+                </select>
+                @if (err('course')) { <p class="field-error">{{ err('course') }}</p> }
+              </div>
+              <div class="field">
+                <label class="ui-label" for="year_level">Year Level <span class="req">*</span></label>
+                <select id="year_level" class="ui-select" formControlName="year_level">
+                  <option value="">Select year level</option>
+                  @for (o of yearLevels; track o) { <option [value]="o">{{ o }}</option> }
+                </select>
+                @if (err('year_level')) { <p class="field-error">{{ err('year_level') }}</p> }
+              </div>
+            </div>
+
+            <div class="cols2">
+              <div class="field">
+                <label class="ui-label" for="semester">Semester <span class="req">*</span></label>
+                <select id="semester" class="ui-select" formControlName="semester">
+                  <option value="">Select semester</option>
+                  @for (o of semesters; track o) { <option [value]="o">{{ o }}</option> }
+                </select>
+                @if (err('semester')) { <p class="field-error">{{ err('semester') }}</p> }
+              </div>
+              <div class="field">
+                <label class="ui-label" for="school_year">School Year <span class="req">*</span></label>
+                <select id="school_year" class="ui-select" formControlName="school_year">
+                  <option value="">Select school year</option>
+                  @for (sy of schoolYears(); track sy) { <option [value]="sy">{{ sy }}</option> }
+                </select>
+                @if (err('school_year')) { <p class="field-error">{{ err('school_year') }}</p> }
+              </div>
+            </div>
+
+            <fieldset class="fset">
+              <legend>Address</legend>
+              <div class="grid-gap sm">
+                <div class="cols2 tight">
+                  <div class="field">
+                    <label class="ui-label xs">House No. / Unit</label>
+                    <input class="ui-input" formControlName="address_house" placeholder="Unit 4, Lot 12" />
+                    @if (err('address_house')) { <p class="field-error">{{ err('address_house') }}</p> }
+                  </div>
+                  <div class="field">
+                    <label class="ui-label xs">Street Name</label>
+                    <input class="ui-input" formControlName="address_street" placeholder="Rizal Street" />
+                  </div>
+                </div>
+                <div class="cols3 tight">
+                  <div class="field">
+                    <label class="ui-label xs">Barangay <span class="req">*</span></label>
+                    <input class="ui-input" formControlName="address_barangay" placeholder="Cabid-an" />
+                    @if (err('address_barangay')) { <p class="field-error">{{ err('address_barangay') }}</p> }
+                  </div>
+                  <div class="field">
+                    <label class="ui-label xs">City / Municipality <span class="req">*</span></label>
+                    <input class="ui-input" formControlName="address_city" placeholder="Sorsogon City" />
+                    @if (err('address_city')) { <p class="field-error">{{ err('address_city') }}</p> }
+                  </div>
+                  <div class="field">
+                    <label class="ui-label xs">Province <span class="req">*</span></label>
+                    <input class="ui-input" formControlName="address_province" placeholder="Sorsogon" />
+                    @if (err('address_province')) { <p class="field-error">{{ err('address_province') }}</p> }
+                  </div>
+                </div>
+                <div class="field zip">
+                  <label class="ui-label xs">ZIP Code</label>
+                  <input class="ui-input" formControlName="address_zip" placeholder="4700" maxlength="10" />
+                </div>
+              </div>
+            </fieldset>
+
+            <fieldset class="fset">
+              <legend>Guardian / Emergency Contact</legend>
+              <div class="grid-gap sm">
+                <div class="cols2 tight">
+                  <div class="field">
+                    <label class="ui-label xs">Guardian Name</label>
+                    <input class="ui-input" formControlName="guardian_name" placeholder="Full name" />
+                    @if (err('guardian_name')) { <p class="field-error">{{ err('guardian_name') }}</p> }
+                  </div>
+                  <div class="field">
+                    <label class="ui-label xs">Guardian Contact No.</label>
+                    <input class="ui-input" formControlName="guardian_contact" placeholder="09xxxxxxxxx" />
+                    @if (err('guardian_contact')) { <p class="field-error">{{ err('guardian_contact') }}</p> }
+                  </div>
+                </div>
+                <div class="field">
+                  <label class="ui-label xs">Emergency Contact (Name / Number)</label>
+                  <input class="ui-input" formControlName="emergency_contact" placeholder="e.g. Maria Dela Cruz / 09171234567" />
+                  @if (err('emergency_contact')) { <p class="field-error">{{ err('emergency_contact') }}</p> }
+                </div>
+              </div>
+            </fieldset>
+          </div>
+        }
+
+        <!-- STEP 3 -->
+        @if (currentStep() === 3) {
+          <div class="grid-gap">
+            <fieldset class="fset">
+              <legend>Supporting Documents</legend>
+              <p class="muted xs docs-note">Accepted formats: JPG, PNG, PDF. Max 5MB each. These help Accounting verify your identity.</p>
+              <div class="grid-gap sm">
+                <div class="field">
+                  <label class="ui-label xs">Valid ID</label>
+                  <label class="upload">
+                    <app-icon name="upload" [size]="16" />
+                    <span class="truncate">{{ validIdName() || 'Click to upload valid ID (optional)' }}</span>
+                    <input type="file" class="sr-only" accept=".jpg,.jpeg,.png,.pdf" (change)="pickFile($event, 'valid_id')" />
+                  </label>
+                  @if (err('valid_id')) { <p class="field-error">{{ err('valid_id') }}</p> }
+                </div>
+                <div class="field">
+                  <label class="ui-label xs">Proof of Enrollment / Registration Form</label>
+                  <label class="upload">
+                    <app-icon name="upload" [size]="16" />
+                    <span class="truncate">{{ proofName() || 'Click to upload proof of enrollment (optional)' }}</span>
+                    <input type="file" class="sr-only" accept=".jpg,.jpeg,.png,.pdf" (change)="pickFile($event, 'proof_of_enrollment')" />
+                  </label>
+                  @if (err('proof_of_enrollment')) { <p class="field-error">{{ err('proof_of_enrollment') }}</p> }
+                </div>
+              </div>
+            </fieldset>
+
+            <div class="field">
+              <label class="ui-label" for="password">Password <span class="req">*</span></label>
+              <div class="pw">
+                <input id="password" class="ui-input pr" [type]="showPassword() ? 'text' : 'password'" formControlName="password" placeholder="Min 8 characters" autocomplete="new-password" />
+                <button type="button" class="eye" (click)="showPassword.set(!showPassword())">
+                  <app-icon [name]="showPassword() ? 'eye' : 'eye-off'" [size]="16" />
+                </button>
+              </div>
+              @if (err('password')) { <p class="field-error">{{ err('password') }}</p> }
+            </div>
+
+            <div class="field">
+              <label class="ui-label" for="password_confirmation">Confirm Password <span class="req">*</span></label>
+              <div class="pw">
+                <input id="password_confirmation" class="ui-input pr" [type]="showConfirm() ? 'text' : 'password'" formControlName="password_confirmation" placeholder="Repeat password" autocomplete="new-password" />
+                <button type="button" class="eye" (click)="showConfirm.set(!showConfirm())">
+                  <app-icon [name]="showConfirm() ? 'eye' : 'eye-off'" [size]="16" />
+                </button>
+              </div>
+              @if (err('password_confirmation')) { <p class="field-error">{{ err('password_confirmation') }}</p> }
+            </div>
+
+            <div class="summary">
+              <p class="semibold">Review before submitting:</p>
+              <p><span class="medium">Name:</span> {{ v().last_name }}, {{ v().first_name }} {{ v().middle_name }}</p>
+              <p><span class="medium">Email:</span> {{ v().email }}</p>
+              <p><span class="medium">Course:</span> {{ v().course }} — {{ v().year_level }}</p>
+              <p><span class="medium">Semester:</span> {{ v().semester }}, {{ v().school_year }}</p>
+              <p><span class="medium">Type:</span> {{ typeLabel() }}</p>
+            </div>
+
+            @if (generalError()) { <p class="field-error">{{ generalError() }}</p> }
+            @if (err('email') && !underReview()) { <p class="field-error">{{ err('email') }}</p> }
+          </div>
+        }
+
+        <!-- Navigation -->
+        <div class="nav">
+          @if (currentStep() > 1) {
+            <button type="button" class="ui-btn ui-btn--outline" (click)="prevStep()">
+              <app-icon name="chevron-left" [size]="16" /> Back
+            </button>
+          } @else { <div></div> }
+
+          @if (currentStep() < totalSteps) {
+            <button type="button" class="ui-btn ui-btn--primary" [disabled]="!canGoNext()" (click)="nextStep()">
+              Next <app-icon name="chevron-right" [size]="16" />
+            </button>
+          } @else {
+            <button type="submit" class="ui-btn ui-btn--primary" [disabled]="processing()">
+              @if (processing()) { <app-icon name="loader" [size]="16" /> }
+              Submit Registration
+            </button>
+          }
+        </div>
+
+        <div class="login-link">
+          Already have an account?
+          <a routerLink="/login" class="text-link">Log in</a>
+        </div>
+      </form>
+    </app-auth-layout>
+  

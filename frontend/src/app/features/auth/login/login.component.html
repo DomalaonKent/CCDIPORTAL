@@ -1,0 +1,94 @@
+    <div class="page">
+      <div class="wrap">
+        <div class="logo"><app-logo /></div>
+
+        <div class="card">
+          @if (!selectedRole()) {
+            <!-- ROLE SELECTION -->
+            <div class="head center">
+              <h1>Welcome to CCDI Portal</h1>
+              <p class="sub">Select your role to get started</p>
+            </div>
+            <div class="roles">
+              @for (role of roleOptions; track role.value) {
+                <button type="button" class="role" [style.background]="role.accentBg" (click)="selectRole(role.value)">
+                  <div class="role-icon" [style.background]="role.iconBg"><app-icon [name]="role.icon" [size]="18" /></div>
+                  <div class="role-text">
+                    <p class="role-label">{{ role.label }}</p>
+                    <p class="role-desc">{{ role.description }}</p>
+                  </div>
+                  <span class="chev"><app-icon name="chevron-right-sm" [size]="16" /></span>
+                </button>
+              }
+            </div>
+            <div class="foot">
+              Don't have an account?
+              <a routerLink="/register" class="text-link signup">Sign up as Student</a>
+            </div>
+          } @else {
+            <!-- LOGIN FORM -->
+            <div class="head left">
+              <h1>Log in as {{ currentRole()?.label }}</h1>
+              <p class="sub tight">Enter your credentials to continue</p>
+            </div>
+
+            <div class="badge" [style.background]="currentRole()?.accentBg" [style.border-color]="currentRole()?.iconBg + '40'">
+              <div class="badge-left">
+                <div class="badge-icon" [style.background]="currentRole()?.iconBg">
+                  <app-icon [name]="currentRole()!.icon" [size]="16" />
+                </div>
+                <div>
+                  <p class="badge-small">Logging in as</p>
+                  <p class="badge-role" [style.color]="currentRole()?.accentText">{{ currentRole()?.label }}</p>
+                </div>
+              </div>
+              <button type="button" class="back-icon" (click)="backToRoleSelection()" aria-label="Back">
+                <app-icon name="arrow-left" [size]="15" />
+              </button>
+            </div>
+
+            <form [formGroup]="form" (ngSubmit)="submit()" class="form" novalidate>
+              <div class="field">
+                <label for="email" class="flabel">Email address</label>
+                <input id="email" type="email" formControlName="email" autocomplete="email" class="inp" />
+                @if (errors().email) { <p class="field-error">{{ errors().email }}</p> }
+              </div>
+
+              <div class="field">
+                <div class="label-row">
+                  <label for="password" class="flabel">Password</label>
+                  <a routerLink="/forgot-password" class="forgot">Forgot password?</a>
+                </div>
+                <div class="pw">
+                  <input id="password" [type]="showPassword() ? 'text' : 'password'" formControlName="password"
+                         autocomplete="current-password" class="inp inp-pw" />
+                  <button type="button" class="eye" (click)="showPassword.set(!showPassword())"
+                          [attr.aria-label]="showPassword() ? 'Hide password' : 'Show password'">
+                    <app-icon [name]="showPassword() ? 'eye' : 'eye-off'" [size]="16" />
+                  </button>
+                </div>
+                @if (errors().password) { <p class="field-error">{{ errors().password }}</p> }
+              </div>
+
+              <div class="remember">
+                <input id="remember" type="checkbox" formControlName="remember" />
+                <label for="remember">Remember me</label>
+              </div>
+
+              <button type="submit" class="submit" [disabled]="processing()"
+                      [style.background]="'linear-gradient(135deg, ' + currentRole()?.iconBg + ' 0%, ' + currentRole()?.iconBg + 'cc 100%)'">
+                @if (processing()) { <app-icon name="loader" [size]="16" /> }
+                Log in
+              </button>
+
+              <p class="back-link">
+                <button type="button" (click)="backToRoleSelection()">← Back to role selection</button>
+              </p>
+            </form>
+          }
+        </div>
+
+        <p class="copy">© {{ year }} CCDI Account Portal. All rights reserved.</p>
+      </div>
+    </div>
+  
