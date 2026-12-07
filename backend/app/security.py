@@ -19,8 +19,8 @@ def hash_password(plain: str) -> str:
     return bcrypt.hashpw(plain.encode(), bcrypt.gensalt(12)).decode()
 
 
-def create_access_token(user_id: int, role: str) -> str:
-    exp = datetime.now(timezone.utc) + timedelta(minutes=settings.ACCESS_TOKEN_MINUTES)
+def create_access_token(user_id: int, role: str, minutes: int | None = None) -> str:
+    exp = datetime.now(timezone.utc) + timedelta(minutes=minutes or settings.ACCESS_TOKEN_MINUTES)
     return jwt.encode({"sub": str(user_id), "role": role, "exp": exp}, settings.SECRET_KEY, ALGORITHM)
 
 

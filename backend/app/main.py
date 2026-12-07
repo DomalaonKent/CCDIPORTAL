@@ -1,7 +1,7 @@
 from fastapi import Depends, FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from . import auth
+from . import auth, password_reset, portal, registration
 from .config import settings
 from .deps import require_roles
 
@@ -16,6 +16,9 @@ app.add_middleware(
 )
 
 app.include_router(auth.router)
+app.include_router(registration.router)
+app.include_router(password_reset.router)
+app.include_router(portal.router)
 
 
 # --- Role guard demos (palitan ng totoong routers mamaya) ---
