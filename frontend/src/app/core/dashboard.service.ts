@@ -27,6 +27,7 @@ export interface AccountingDashboardData {
   recentPayments: { id: number; reference: string; student_name: string; amount: number; status: string; paid_at: string | null; created_at: string }[];
   paymentTrends: { month: string; total: number; count: number }[];
   currentTerm: { year: string; semester: string };
+  attention?: { payments_to_approve: number; overdue_students: number };
   studentFeeStats: {
     total_assessments: number;
     total_assessment_amount: number;

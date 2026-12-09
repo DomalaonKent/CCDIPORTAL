@@ -1,0 +1,161 @@
+<app-shell>
+  <div class="k-page">
+    <div class="k-head">
+      <div>
+        <h1>Notifications</h1>
+        <p class="k-sub">Messages that appear on students’ accounts. Drafts stay hidden until you publish them.</p>
+      </div>
+      <button type="button" class="k-btn k-btn--primary" (click)="openNew()"><app-icon name="plus" [size]="16" /> New notification</button>
+    </div>
+
+    <div class="bar">
+      <div class="k-seg" role="group" aria-label="Filter by status">
+        @for (t of tabs; track t[0]) {
+          <button type="button" [attr.aria-pressed]="tab() === t[0]" (click)="tab.set(t[0])">{{ t[1] }} <span class="n">{{ count(t[0]) }}</span></button>
+        }
+      </div>
+      <label class="k-select-wrap">
+        <span class="sr">Type</span>
+        <select class="k-select" (change)="kind.set($any($event.target).value)" aria-label="Filter by type">
+          <option value="all">All types</option>
+          <option value="payment_due">Payment reminders</option>
+          <option value="general">General announcements</option>
+        </select>
+      </label>
+    </div>
+
+    <div class="k-search">
+      <app-icon name="search" [size]="18" />
+      <input class="k-input" type="search" placeholder="Search by title or message" aria-label="Search notifications" [value]="q()" (input)="q.set(v($event))" />
+    </div>
+
+    @if (loadError()) {
+      <div class="k-empty" role="alert"><b>Can’t load notifications</b>{{ loadError() }}</div>
+    } @else if (data()) {
+      @if (shown().length) {
+        <ul class="k-rows">
+          @for (n of shown(); track n.id) {
+            <li class="k-row" [style.--tone]="stateUi[n.state].tone">
+              <div class="main">
+                <div class="meta first">
+                  <span class="k-chip" [class]="stateUi[n.state].chip">{{ stateUi[n.state].label }}</span>
+                  @if (n.type === 'payment_due') { <span class="k-tag"><app-icon name="credit-card" [size]="14" /> Payment reminder</span> }
+                </div>
+                <h3>{{ n.title }}</h3>
+                <p>{{ n.message }}</p>
+                <div class="meta">
+                  <span class="k-tag"><app-icon name="users" [size]="14" /> {{ who(n).join(', ') }}</span>
+                  <span class="k-tag"><app-icon name="calendar" [size]="14" /> {{ when(n) }}</span>
+                  <span class="k-hint">Created {{ date(n.created_at) }}</span>
+                </div>
+              </div>
+              <div class="acts">
+                @if (confirmId() === n.id) {
+                  <span class="ask" role="alert">Delete this notification?</span>
+                  <button type="button" class="k-btn k-btn--sm k-btn--danger" (click)="remove(n)">Yes, delete</button>
+                  <button type="button" class="k-btn k-btn--sm" (click)="confirmId.set(null)">Keep it</button>
+                } @else {
+                  <button type="button" class="k-btn k-btn--sm" (click)="openEdit(n)"><app-icon name="pencil" [size]="14" /> Edit</button>
+                  @if (n.status === 'draft') {
+                    <button type="button" class="k-btn k-btn--sm" (click)="setPublished(n, true)"><app-icon name="send" [size]="14" /> Publish</button>
+                  } @else {
+                    <button type="button" class="k-btn k-btn--sm" (click)="setPublished(n, false)">Move to drafts</button>
+                  }
+                  <button type="button" class="k-btn k-btn--sm k-btn--danger" (click)="confirmId.set(n.id)" [attr.aria-label]="'Delete ' + n.title"><app-icon name="trash" [size]="14" /> Delete</button>
+                }
+              </div>
+            </li>
+          }
+        </ul>
+      } @else if (count('all') === 0) {
+        <div class="k-empty"><b>No notifications yet</b>Create one to remind students about payment schedules or announce a change.
+          <div class="cta"><button type="button" class="k-btn k-btn--primary" (click)="openNew()"><app-icon name="plus" [size]="16" /> New notification</button></div>
+        </div>
+      } @else {
+        <div class="k-empty"><b>Nothing matches</b>Try a different status, type, or search.</div>
+      }
+    } @else {
+      <div class="k-empty">Loading notifications…</div>
+    }
+  </div>
+
+  @if (drawer()) {
+    <div class="k-scrim" (click)="closeDrawer()" aria-hidden="true"></div>
+    <div class="k-drawer" role="dialog" aria-modal="true" aria-labelledby="nf-h">
+      <header>
+        <h2 id="nf-h">{{ form().id ? 'Edit notification' : 'New notification' }}</h2>
+        <button type="button" class="k-iconbtn" (click)="closeDrawer()" aria-label="Close"><app-icon name="x" [size]="18" /></button>
+      </header>
+
+      <div class="body">
+        <div class="k-field">
+          <label for="nf-title">Title</label>
+          <input id="nf-title" class="k-input" maxlength="150" placeholder="e.g. Midterm payment schedule" [value]="form().title" (input)="set('title', v($event))" />
+        </div>
+
+        <div class="k-field">
+          <label for="nf-msg">Message</label>
+          <textarea id="nf-msg" class="k-textarea" maxlength="2000" placeholder="Write what students should know and do." [value]="form().message" (input)="set('message', v($event))"></textarea>
+        </div>
+
+        <div class="k-field">
+          <label for="nf-type">What kind of message is this?</label>
+          <select id="nf-type" class="k-select" [value]="form().type" (change)="set('type', $any($event.target).value)">
+            <option value="general">General announcement</option>
+            <option value="payment_due">Payment reminder</option>
+          </select>
+          <span class="k-hint">Payment reminders are highlighted on the student’s account page.</span>
+        </div>
+
+        <fieldset class="k-field fs">
+          <legend class="k-legend">Who should see it?</legend>
+          <div class="k-pills">
+            @for (o of balanceOptions; track o[0]) {
+              <button type="button" class="k-pill" [attr.aria-pressed]="form().balance === o[0]" (click)="set('balance', o[0])">{{ o[1] }}</button>
+            }
+          </div>
+        </fieldset>
+
+        <fieldset class="k-field fs">
+          <legend class="k-legend">Courses <span class="k-hint">(none selected = every course)</span></legend>
+          <div class="k-pills">
+            @for (c of courses(); track c.id) {
+              <button type="button" class="k-pill" [attr.aria-pressed]="form().courses.includes(c.code)" (click)="toggleCourse(c.code)">{{ c.code }}</button>
+            } @empty { <span class="k-hint">No courses found.</span> }
+          </div>
+        </fieldset>
+
+        <fieldset class="k-field fs">
+          <legend class="k-legend">Year levels <span class="k-hint">(none selected = all years)</span></legend>
+          <div class="k-pills">
+            @for (y of yearOptions; track y) {
+              <button type="button" class="k-pill" [attr.aria-pressed]="form().years.includes(y)" (click)="toggleYear(y)">{{ ord(y) }} year</button>
+            }
+          </div>
+        </fieldset>
+
+        <div class="dates">
+          <div class="k-field"><label for="nf-start">Show from</label><input id="nf-start" class="k-input" type="date" [value]="form().start" (input)="set('start', v($event))" /></div>
+          <div class="k-field"><label for="nf-end">Show until</label><input id="nf-end" class="k-input" type="date" [value]="form().end" (input)="set('end', v($event))" /></div>
+          <span class="k-hint full">Leave both empty to show it as soon as it’s published, with no end date.</span>
+        </div>
+
+        <p class="reach">{{ reach() }}</p>
+        @if (formError()) { <p class="k-err" role="alert">{{ formError() }}</p> }
+      </div>
+
+      <footer>
+        <button type="button" class="k-btn" (click)="closeDrawer()">Cancel</button>
+        @if (form().published) {
+          <button type="button" class="k-btn" [disabled]="saving()" (click)="save(false)">Move to drafts</button>
+          <button type="button" class="k-btn k-btn--primary" [disabled]="saving()" (click)="save(true)">Save changes</button>
+        } @else {
+          <button type="button" class="k-btn" [disabled]="saving()" (click)="save(false)">Save as draft</button>
+          <button type="button" class="k-btn k-btn--primary" [disabled]="saving()" (click)="save(true)">Publish</button>
+        }
+      </footer>
+    </div>
+  }
+
+  @if (toast(); as t) { <div class="k-toast" [class.k-toast--bad]="!t.ok" role="status" aria-live="polite">{{ t.msg }}</div> }
+</app-shell>

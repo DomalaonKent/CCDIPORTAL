@@ -1,0 +1,90 @@
+<app-shell>
+  <div class="k-page">
+    <div class="k-head">
+      <div>
+        <h1>Fee Settings</h1>
+        <p class="k-sub">Changes apply to <b>new assessments only</b>. Existing assessments are not affected.</p>
+      </div>
+    </div>
+
+    @if (!canEdit() && fees()) {
+      <p class="note" role="note"><app-icon name="eye" [size]="16" /> View only. Only Accounting Staff can change fees.</p>
+    }
+
+    @if (loadError()) {
+      <div class="k-empty" role="alert"><b>Can’t load the fees</b>{{ loadError() }}</div>
+    } @else if (fees()) {
+      @for (g of order; track g) {
+        <section class="k-box group" [attr.aria-labelledby]="'h-' + g">
+          <div class="ghead">
+            <div>
+              <h2 class="k-h2" [id]="'h-' + g">{{ groups[g].title }}</h2>
+              <p class="k-hint">{{ groups[g].hint }}</p>
+            </div>
+            <div class="gacts">
+              @if (g === 'misc') { <span class="total">Total {{ peso(miscTotal()) }} <small>per semester</small></span> }
+              @if (canEdit()) {
+                @if (editing() === g) {
+                  <button type="button" class="k-btn k-btn--sm" (click)="cancel()">Cancel</button>
+                  <button type="button" class="k-btn k-btn--sm k-btn--primary" [disabled]="saving()" (click)="save(g)">Save changes</button>
+                } @else {
+                  <button type="button" class="k-btn k-btn--sm" [disabled]="editing() !== null" (click)="edit(g)"><app-icon name="pencil" [size]="14" /> Edit</button>
+                }
+              }
+            </div>
+          </div>
+
+          <ul class="lines">
+            @for (f of items(g); track f.id) {
+              <li>
+                <span class="nm">{{ f.name }}
+                  @if (isFirstTerm(f, g)) { <small class="k-hint">Covers the miscellaneous fees above</small> }
+                </span>
+                @if (editing() === g && !isFirstTerm(f, g)) {
+                  <span class="inp">
+                    @if (!isPercent(f)) { <span aria-hidden="true">₱</span> }
+                    <input class="k-input" type="number" min="0" step="0.01" [value]="shownValue(f)" (input)="setDraft(f.id, v($event))" [attr.aria-label]="f.name" />
+                    @if (isPercent(f)) { <span aria-hidden="true">%</span> }
+                  </span>
+                } @else if (isFirstTerm(f, g)) {
+                  <span class="val dim">Misc fees</span>
+                } @else {
+                  <span class="val">{{ isPercent(f) ? f.amount + '%' : peso(f.amount) }}</span>
+                }
+                @if (g === 'misc' && canEdit() && editing() === 'misc') {
+                  @if (removeId() === f.id) {
+                    <span class="rm"><button type="button" class="k-btn k-btn--sm k-btn--danger" (click)="remove(f)">Remove</button><button type="button" class="k-btn k-btn--sm" (click)="removeId.set(null)">Keep</button></span>
+                  } @else {
+                    <button type="button" class="k-iconbtn" (click)="removeId.set(f.id)" [attr.aria-label]="'Remove ' + f.name"><app-icon name="trash" [size]="16" /></button>
+                  }
+                }
+              </li>
+            }
+          </ul>
+
+          @if (g === 'schedule') {
+            <p class="sum" [class.bad]="editing() === 'schedule' && schedulePct() !== 100">
+              Prelim to Final adds up to <b>{{ schedulePct() }}%</b>@if (schedulePct() !== 100) { — it must be exactly 100%.}
+            </p>
+          }
+
+          @if (g === 'misc' && canEdit() && editing() === 'misc') {
+            @if (adding()) {
+              <div class="add">
+                <div class="k-field"><label for="nf-n">Fee name</label><input id="nf-n" class="k-input" [value]="newName()" (input)="newName.set(v($event))" placeholder="e.g. Laboratory insurance" /></div>
+                <div class="k-field"><label for="nf-a">Amount (₱)</label><input id="nf-a" class="k-input" type="number" min="0" step="0.01" [value]="newAmount()" (input)="newAmount.set(v($event))" /></div>
+                <button type="button" class="k-btn k-btn--primary" (click)="addFee()">Add fee</button>
+              </div>
+            } @else {
+              <button type="button" class="k-btn k-btn--sm addbtn" (click)="adding.set(true)"><app-icon name="plus" [size]="14" /> Add a fee</button>
+            }
+          }
+        </section>
+      }
+    } @else {
+      <div class="k-empty">Loading fees…</div>
+    }
+  </div>
+
+  @if (msg(); as m) { <div class="k-toast" [class.k-toast--bad]="!m.ok" role="status" aria-live="polite">{{ m.text }}</div> }
+</app-shell>

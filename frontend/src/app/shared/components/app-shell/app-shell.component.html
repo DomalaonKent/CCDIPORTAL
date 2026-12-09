@@ -1,24 +1,60 @@
-    <div class="shell">
-      <aside>
-        <a [routerLink]="home()" class="brand">
-          <span class="box"><img src="/images/logo.png" alt="" /></span>
-          <span>CCDI Account Portal</span>
-        </a>
-        <nav>
-          @for (n of nav(); track n.label) {
-            @if (n.link) {
-              <a [routerLink]="n.link" routerLinkActive="on" [routerLinkActiveOptions]="{ exact: !!n.exact }">{{ n.label }}</a>
-            } @else {
-              <span class="off">{{ n.label }} <i>Soon</i></span>
-            }
+<div class="shell" [class.closed]="closed()">
+  <aside id="sidebar" aria-label="Main navigation">
+    <a [routerLink]="home()" class="brand" (click)="picked()">
+      <span class="box"><img src="/images/logo.png" alt="" width="24" height="24" /></span>
+      <span>CCDI Account Portal</span>
+    </a>
+
+    <p class="menu-label" id="menu-label">Menu</p>
+    <nav aria-labelledby="menu-label">
+      @for (n of nav(); track n.label) {
+        @if (n.link) {
+          <a [routerLink]="n.link" [class.on]="isOn(n)" [attr.aria-current]="isOn(n) ? 'page' : null" (click)="picked()">
+            <app-icon [name]="n.icon" [size]="18" />
+            <span>{{ n.label }}</span>
+          </a>
+        } @else {
+          <span class="off" title="Coming soon">
+            <app-icon [name]="n.icon" [size]="18" />
+            <span>{{ n.label }}</span>
+            <i>Soon</i>
+          </span>
+        }
+      }
+    </nav>
+
+    <div class="user">
+      @if (menuOpen()) {
+        <div class="pop" role="menu">
+          <a routerLink="/change-password" role="menuitem" (click)="picked()"><app-icon name="key" [size]="16" /> Change password</a>
+          <button type="button" role="menuitem" (click)="auth.logout()"><app-icon name="log-out" [size]="16" /> Sign out</button>
+        </div>
+      }
+      <button type="button" class="who" (click)="menuOpen.update(v => !v)" [attr.aria-expanded]="menuOpen()" aria-haspopup="menu">
+        <span class="avatar" aria-hidden="true">{{ initials() }}</span>
+        <span class="meta"><b>{{ auth.user()?.name }}</b><small>{{ roleLabel() }}</small></span>
+        <app-icon name="chevrons-up-down" [size]="16" />
+      </button>
+    </div>
+  </aside>
+
+  <div class="scrim" (click)="closed.set(true)" aria-hidden="true"></div>
+
+  <div class="panel">
+    <header class="top">
+      <button type="button" class="toggle" (click)="toggle()" aria-label="Show or hide the menu" aria-controls="sidebar" [attr.aria-expanded]="!closed()">
+        <app-icon name="panel-left" [size]="18" />
+      </button>
+    </header>
+    <main>
+      @if (crumbs().length) {
+        <nav class="crumbs" aria-label="Breadcrumb">
+          @for (c of crumbs(); track $index) {
+            @if (!$last) { <span>{{ c }}</span><app-icon name="chevron-right" [size]="14" /> } @else { <span aria-current="page">{{ c }}</span> }
           }
         </nav>
-        <div class="user">
-          <p class="name">{{ auth.user()?.name }}</p>
-          <p class="role">{{ roleLabel() }}</p>
-          <button type="button" (click)="auth.logout()">Sign out</button>
-        </div>
-      </aside>
-      <main><ng-content /></main>
-    </div>
-  
+      }
+      <ng-content />
+    </main>
+  </div>
+</div>

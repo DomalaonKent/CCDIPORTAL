@@ -126,6 +126,18 @@ def accounting_dashboard(
         )
     ).mappings().all()
 
+    attention = db.execute(
+        text(
+            """
+            SELECT
+              (SELECT count(*) FROM transactions WHERE kind = 'payment' AND status = 'awaiting_approval') AS payments_to_approve,
+              (SELECT count(DISTINCT sa.student_id) FROM student_payment_terms t
+                 JOIN student_assessments sa ON sa.id = t.assessment_id
+                WHERE sa.status = 'active' AND t.balance > 0 AND t.due_date < CURRENT_DATE) AS overdue_students
+            """
+        )
+    ).mappings().one()
+
     trends = db.execute(
         text(
             """
@@ -158,6 +170,7 @@ def accounting_dashboard(
              "created_at": p["created_at"].isoformat()}
             for p in payments
         ],
+        "attention": {"payments_to_approve": attention["payments_to_approve"], "overdue_students": attention["overdue_students"]},
         "paymentTrends": [{"month": t["month"], "total": num(t["total"]), "count": t["count"]} for t in trends],
         "currentTerm": {
             "year": term["school_year"] if term else "-",

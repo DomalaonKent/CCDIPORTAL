@@ -1,0 +1,14 @@
+:host { display: block; }
+.bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 1rem; }
+.k-select-wrap .k-select { min-width: 13rem; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.main { flex: 1; min-width: 0; }
+.meta.first { margin: 0 0 .5rem; }
+.ask { align-self: center; font-size: .875rem; font-weight: 600; color: var(--bad); }
+.cta { margin-top: 1rem; }
+.fs { border: 0; padding: 0; margin: 0; min-width: 0; }
+.fs .k-legend { padding: 0; margin-bottom: .5rem; }
+.dates { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
+.dates .full { grid-column: 1 / -1; }
+@media (max-width: 520px) { .dates { grid-template-columns: 1fr; } }
+.reach { padding: .75rem 1rem; border-radius: .75rem; background: var(--brand-soft); color: #1a2f78; font-size: .9375rem; }

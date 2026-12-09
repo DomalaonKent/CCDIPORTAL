@@ -80,15 +80,13 @@ export const routes: Routes = [
   },
   {
     path: 'accounting/fees',
-    data: { view: 'fees' },
     canActivate: [authGuard, roleGuard('accounting', 'administrator')],
-    loadComponent: () => import('./features/accounting/office/office.component').then((m) => m.Office),
+    loadComponent: () => import('./features/accounting/fee-settings/fee-settings.component').then((m) => m.FeeSettings),
   },
   {
     path: 'accounting/notifications',
-    data: { view: 'notices' },
     canActivate: [authGuard, roleGuard('accounting', 'administrator')],
-    loadComponent: () => import('./features/accounting/office/office.component').then((m) => m.Office),
+    loadComponent: () => import('./features/accounting/notifications/notifications.component').then((m) => m.AccountingNotifications),
   },
   {
     path: 'student/notifications',

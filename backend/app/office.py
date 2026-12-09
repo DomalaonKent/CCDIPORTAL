@@ -4,7 +4,7 @@ from datetime import date
 from decimal import Decimal
 
 from fastapi import APIRouter, Depends, HTTPException, Response
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator, model_validator
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
@@ -94,30 +94,118 @@ def remove_fee(fid: int, db: Session = Depends(get_db), _: User = Depends(assess
     return {"ok": True}
 
 
+TODAY = "(now() AT TIME ZONE 'Asia/Manila')::date"
+NOTE_COLS = """n.id, n.title, n.message, n.type, n.status, n.balance_filter, n.course_filter, n.year_level_filter,
+ n.start_date, n.end_date, n.created_at, n.updated_at"""
+# draft = hindi pa nakikita ng students | scheduled = hindi pa start | expired = lampas na sa end date
+STATE = f"""CASE WHEN n.status = 'draft' THEN 'draft'
+ WHEN n.start_date > {TODAY} THEN 'scheduled'
+ WHEN n.end_date < {TODAY} THEN 'expired' ELSE 'active' END"""
+
+
 @router.get("/notifications")
 def notifications(db: Session = Depends(get_db), user: User = Depends(get_current_user)):
-    where = ""
-    if user.role == "student":
-        where = """WHERE audience = 'all' OR EXISTS (SELECT 1 FROM students s JOIN accounts a ON a.student_id = s.id
-                   WHERE s.user_id = :u AND a.balance > 0)"""
-    return _rows(db, f"SELECT id, title, message, audience, created_at FROM notifications {where} ORDER BY created_at DESC LIMIT 50", u=user.id)
+    """Para sa students: ang mga naka-publish, nasa tamang petsa, at para sa course/year/balance nila."""
+    if user.role != "student":
+        return _rows(db, f"""SELECT n.id, n.title, n.message, n.audience, n.type, n.created_at FROM notifications n
+            WHERE n.status = 'published' ORDER BY n.created_at DESC LIMIT 50""")
+    return _rows(db, f"""SELECT n.id, n.title, n.message, n.audience, n.type, n.start_date, n.end_date, n.created_at
+        FROM notifications n
+        JOIN students s ON s.user_id = :u JOIN accounts a ON a.student_id = s.id
+        LEFT JOIN courses c ON c.id = s.course_id
+        WHERE n.status = 'published'
+          AND (n.start_date IS NULL OR n.start_date <= {TODAY}) AND (n.end_date IS NULL OR n.end_date >= {TODAY})
+          AND (n.course_filter IS NULL OR c.code = ANY(n.course_filter))
+          AND (n.year_level_filter IS NULL OR s.year_level = ANY(n.year_level_filter))
+          AND (n.balance_filter = 'any'
+               OR (n.balance_filter = 'with_balance' AND a.balance > 0)
+               OR (n.balance_filter = 'overdue' AND EXISTS (SELECT 1 FROM student_payment_terms t
+                    JOIN student_assessments sa ON sa.id = t.assessment_id
+                    WHERE sa.student_id = s.id AND sa.status = 'active' AND t.balance > 0 AND t.due_date < {TODAY})))
+        ORDER BY n.created_at DESC LIMIT 50""", u=user.id)
 
 
-class Notice(BaseModel):
+@router.get("/accounting/notifications")
+def staff_notifications(db: Session = Depends(get_db), _: User = Depends(staff)):
+    rows = _rows(db, f"SELECT {NOTE_COLS}, {STATE} AS state FROM notifications n ORDER BY n.created_at DESC, n.id DESC LIMIT 300")
+    counts = {k: sum(1 for r in rows if r["state"] == k) for k in ("active", "scheduled", "draft", "expired")}
+    counts["all"] = len(rows)
+    counts["payment_due"] = sum(1 for r in rows if r["type"] == "payment_due")
+    return {"items": rows, "counts": counts}
+
+
+class NoticeIn(BaseModel):
     title: str = Field(min_length=3, max_length=150)
     message: str = Field(min_length=3, max_length=2000)
-    audience: str = Field(pattern="^(all|balance)$")
+    type: str = Field("general", pattern="^(general|payment_due)$")
+    balance_filter: str = Field("any", pattern="^(any|with_balance|overdue)$")
+    course_filter: list[str] | None = None
+    year_level_filter: list[int] | None = None
+    start_date: date | None = None
+    end_date: date | None = None
+    publish: bool = False
+
+    @field_validator("year_level_filter")
+    @classmethod
+    def _years(cls, v):
+        if v and any(y < 1 or y > 6 for y in v):
+            raise ValueError("Year level must be from 1 to 6.")
+        return v or None
+
+    @field_validator("course_filter")
+    @classmethod
+    def _courses(cls, v):
+        return [c.strip() for c in v if c.strip()] or None if v else None
+
+    @model_validator(mode="after")
+    def _dates(self):
+        if self.start_date and self.end_date and self.end_date < self.start_date:
+            raise ValueError("The end date must be on or after the start date.")
+        return self
 
 
-@router.post("/notifications", status_code=201)
-def post_notice(b: Notice, db: Session = Depends(get_db), user: User = Depends(staff)):
-    db.execute(text("INSERT INTO notifications (title, message, audience, created_by) VALUES (:t, :m, :a, :u)"),
-               {"t": b.title.strip(), "m": b.message.strip(), "a": b.audience, "u": user.id})
+def _note_params(b: NoticeIn, user: User) -> dict:
+    return {"t": b.title.strip(), "m": b.message.strip(), "ty": b.type, "bf": b.balance_filter,
+            "cf": b.course_filter, "yf": b.year_level_filter, "sd": b.start_date, "ed": b.end_date,
+            "st": "published" if b.publish else "draft", "au": "all" if b.balance_filter == "any" else "balance", "u": user.id}
+
+
+@router.post("/accounting/notifications", status_code=201)
+def create_notice(b: NoticeIn, db: Session = Depends(get_db), user: User = Depends(staff)):
+    nid = db.execute(text("""INSERT INTO notifications (title, message, type, balance_filter, course_filter, year_level_filter,
+        start_date, end_date, status, audience, created_by)
+        VALUES (:t, :m, :ty, :bf, CAST(:cf AS text[]), CAST(:yf AS smallint[]), :sd, :ed, :st, :au, :u) RETURNING id"""),
+        _note_params(b, user)).scalar_one()
+    db.commit()
+    return {"id": nid}
+
+
+@router.put("/accounting/notifications/{nid}")
+def update_notice(nid: int, b: NoticeIn, db: Session = Depends(get_db), user: User = Depends(staff)):
+    n = db.execute(text("""UPDATE notifications SET title=:t, message=:m, type=:ty, balance_filter=:bf,
+        course_filter=CAST(:cf AS text[]), year_level_filter=CAST(:yf AS smallint[]), start_date=:sd, end_date=:ed,
+        status=:st, audience=:au, updated_at=now() WHERE id=:i"""), {**_note_params(b, user), "i": nid}).rowcount
+    if not n:
+        raise HTTPException(404, "Notification not found.")
+    db.commit()
+    return {"id": nid}
+
+
+class Publish(BaseModel):
+    published: bool
+
+
+@router.post("/accounting/notifications/{nid}/publish")
+def publish_notice(nid: int, b: Publish, db: Session = Depends(get_db), _: User = Depends(staff)):
+    n = db.execute(text("UPDATE notifications SET status=:s, updated_at=now() WHERE id=:i"),
+                   {"s": "published" if b.published else "draft", "i": nid}).rowcount
+    if not n:
+        raise HTTPException(404, "Notification not found.")
     db.commit()
     return {"ok": True}
 
 
-@router.delete("/notifications/{nid}")
+@router.delete("/accounting/notifications/{nid}")
 def delete_notice(nid: int, db: Session = Depends(get_db), _: User = Depends(staff)):
     db.execute(text("DELETE FROM notifications WHERE id = :i"), {"i": nid})
     db.commit()
