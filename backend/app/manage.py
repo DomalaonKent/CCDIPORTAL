@@ -68,7 +68,7 @@ def cancel_assessment(sid: int, db: Session = Depends(get_db), _: User = Depends
 
 @router.get("/courses")
 def courses(db: Session = Depends(get_db), _: User = Depends(staff)):
-    return [dict(r) for r in db.execute(text("SELECT id, code FROM courses WHERE is_active ORDER BY code")).mappings()]
+    return [dict(r) for r in db.execute(text("SELECT id, code, name FROM courses WHERE is_active ORDER BY name")).mappings()]
 
 
 class StudentIn(BaseModel):

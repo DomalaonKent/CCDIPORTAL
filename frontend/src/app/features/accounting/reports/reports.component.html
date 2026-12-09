@@ -1,0 +1,75 @@
+<app-shell>
+  <div class="k-page">
+    <div class="k-head">
+      <div>
+        <h1>Financial Reports</h1>
+        <p class="k-sub">See what was collected and what is still owed.</p>
+      </div>
+      <div class="dl">
+        <button type="button" class="k-btn" (click)="excel()"><app-icon name="receipt" [size]="16" /> Excel (CSV)</button>
+        <app-pdf [path]="'report?start=' + start() + '&end=' + end()" label="PDF report" />
+      </div>
+    </div>
+
+    <section class="k-box filters" aria-label="Report period">
+      <div class="k-seg" role="group" aria-label="Quick period">
+        @for (p of presets; track p[0]) {
+          <button type="button" [attr.aria-pressed]="preset() === p[0]" (click)="pick(p[0])">{{ p[1] }}</button>
+        }
+      </div>
+      <div class="range">
+        <div class="k-field"><label for="r-from">From</label><input id="r-from" class="k-input" type="date" [value]="start()" (change)="custom('start', v($event))" /></div>
+        <div class="k-field"><label for="r-to">To</label><input id="r-to" class="k-input" type="date" [value]="end()" (change)="custom('end', v($event))" /></div>
+      </div>
+    </section>
+
+    @if (error()) { <p class="k-err" role="alert">{{ error() }}</p> }
+
+    @if (data(); as d) {
+      <div class="cards" [class.busy]="loading()">
+        <div class="k-box card"><p class="k-label">Collected</p><p class="big ok">{{ peso(d.total.amount) }}</p><p class="k-hint">{{ date(start()) }} to {{ date(end()) }}</p></div>
+        <div class="k-box card"><p class="k-label">Payments received</p><p class="big">{{ d.total.n }}</p><p class="k-hint">Average {{ peso(average()) }}</p></div>
+        <div class="k-box card"><p class="k-label">Still owed (all time)</p><p class="big" [class.bad]="outstandingTotal() > 0">{{ peso(outstandingTotal()) }}</p><p class="k-hint">{{ outstandingStudents() }} student(s) with a balance</p></div>
+      </div>
+
+      <div class="two">
+        <section class="k-box pane" aria-labelledby="ch-h">
+          <h2 id="ch-h" class="k-h2">Collected by payment method</h2>
+          @for (c of channels(); track c.name) {
+            <div class="bar"><div class="bl"><span>{{ c.name }}</span><b>{{ peso(c.amount) }}</b></div><div class="track"><i [style.width.%]="c.pct"></i></div><small>{{ c.n }} payment(s)</small></div>
+          } @empty { <p class="none">No payments in this period.</p> }
+        </section>
+
+        <section class="k-box pane" aria-labelledby="oc-h">
+          <h2 id="oc-h" class="k-h2">Still owed, by course</h2>
+          @for (c of courses(); track c.name) {
+            <div class="bar"><div class="bl"><span>{{ c.name }}</span><b class="bad">{{ peso(c.amount) }}</b></div><div class="track red"><i [style.width.%]="c.pct"></i></div><small>{{ c.n }} student(s)</small></div>
+          } @empty { <p class="none">No outstanding balances.</p> }
+        </section>
+      </div>
+
+      <section class="k-box pane" aria-labelledby="dy-h">
+        <h2 id="dy-h" class="k-h2">Collected per day</h2>
+        @for (c of days(); track c.name) {
+          <div class="day"><span class="dn">{{ c.name }}</span><div class="track"><i [style.width.%]="c.pct"></i></div><b>{{ peso(c.amount) }}</b></div>
+        } @empty { <p class="none">No payments in this period.</p> }
+      </section>
+    } @else if (!error()) {
+      <div class="k-empty">Loading the report…</div>
+    }
+
+    <details class="k-box more">
+      <summary>More downloads (full year and bulk printing)</summary>
+      <div class="morebody">
+        <div class="row"><span>Full-year report for {{ year4() }}</span><app-pdf [path]="'yearly?year=' + year4()" label="Full-year PDF" /></div>
+        <div class="row"><span>All receipts in the selected period (500 per batch)</span><app-pdf [path]="'receipts?start=' + start() + '&end=' + end() + '&batch=' + batch()" label="Receipts PDF" /></div>
+        <div class="bulk">
+          <div class="k-field"><label for="b-c">Course code <span class="k-hint">(empty = all)</span></label><input id="b-c" class="k-input" [value]="course()" (input)="course.set(v($event))" placeholder="e.g. BSIT" /></div>
+          <div class="k-field"><label for="b-y">Year level <span class="k-hint">(empty = all)</span></label><input id="b-y" class="k-input" type="number" min="1" max="6" [value]="year()" (input)="year.set(v($event))" /></div>
+          <div class="k-field"><label for="b-b">Batch number</label><input id="b-b" class="k-input" type="number" min="1" [value]="batch()" (input)="batch.set(+v($event) || 1)" /></div>
+          <app-pdf [path]="'assessments?course=' + course() + '&year_level=' + (year() || 0) + '&batch=' + batch()" label="Assessments PDF (300 per batch)" />
+        </div>
+      </div>
+    </details>
+  </div>
+</app-shell>

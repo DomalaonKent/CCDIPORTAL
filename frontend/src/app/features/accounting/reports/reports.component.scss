@@ -1,0 +1,31 @@
+:host { display: block; }
+.dl { display: flex; flex-wrap: wrap; gap: .5rem; }
+.filters { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 1rem; padding: 1rem 1.25rem; }
+.range { display: flex; flex-wrap: wrap; gap: 1rem; }
+.range .k-input { width: 11rem; }
+.cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1rem; transition: opacity .15s; }
+.cards.busy { opacity: .55; }
+@media (max-width: 800px) { .cards { grid-template-columns: 1fr; } }
+.card { padding: 1.25rem 1.5rem; }
+.big { margin: .25rem 0; font-size: 1.875rem; font-weight: 800; letter-spacing: -.03em; color: var(--ink); }
+.big.ok { color: var(--ok); } .big.bad { color: var(--bad); }
+.two { display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem; }
+@media (max-width: 900px) { .two { grid-template-columns: 1fr; } }
+.pane { padding: 1.25rem 1.5rem; display: flex; flex-direction: column; gap: 1rem; }
+.bar { display: flex; flex-direction: column; gap: .375rem; }
+.bl { display: flex; justify-content: space-between; gap: 1rem; font-size: .9375rem; }
+.bl b.bad { color: var(--bad); }
+.bar small { color: var(--muted-foreground); font-size: .8125rem; }
+.track { height: .625rem; border-radius: 9999px; background: #e6ebf4; overflow: hidden; }
+.track i { display: block; height: 100%; border-radius: inherit; background: var(--brand); }
+.track.red i { background: #d14343; }
+.day { display: grid; grid-template-columns: 8rem 1fr 7.5rem; align-items: center; gap: 1rem; font-size: .9375rem; }
+.day b { text-align: right; font-variant-numeric: tabular-nums; }
+@media (max-width: 560px) { .day { grid-template-columns: 6rem 1fr; } .day b { grid-column: 1 / -1; text-align: left; } }
+.none { color: var(--muted-foreground); font-size: .9375rem; }
+.more { padding: 0; }
+.more summary { padding: 1rem 1.25rem; font-weight: 600; cursor: pointer; color: var(--ink); }
+.morebody { display: flex; flex-direction: column; gap: 1rem; padding: 0 1.25rem 1.25rem; }
+.row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .75rem; padding-top: .75rem; border-top: 1px solid var(--line); font-size: .9375rem; }
+.bulk { display: grid; grid-template-columns: repeat(3, minmax(0, 12rem)) auto; gap: 1rem; align-items: end; padding-top: .75rem; border-top: 1px solid var(--line); }
+@media (max-width: 800px) { .bulk { grid-template-columns: 1fr; } }

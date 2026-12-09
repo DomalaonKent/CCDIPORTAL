@@ -9,13 +9,13 @@ aside { position: sticky; top: 0; height: 100vh; overflow: hidden; display: flex
 .box { display: grid; place-items: center; flex: none; width: 2.5rem; height: 2.5rem; border-radius: .75rem; background: #fff; }
 .box img { width: 1.5rem; height: 1.5rem; object-fit: contain; }
 .menu-label { padding: 0 .75rem; margin-bottom: .5rem; font-size: .8125rem; color: #8b98bd; }
-nav { display: flex; flex-direction: column; gap: .125rem; flex: 1; overflow-y: auto; }
-nav a, nav .off { display: flex; align-items: center; gap: .75rem; padding: .625rem .75rem; border-radius: .625rem; color: #cdd6ee; font-size: .9375rem; font-weight: 500; text-decoration: none; transition: background .12s, color .12s; }
-nav a:hover { background: rgb(255 255 255 / .07); color: #fff; }
-nav a.on { background: rgb(255 255 255 / .12); color: #fff; box-shadow: inset 3px 0 0 #e5384f; }
-nav a:focus-visible, .who:focus-visible, .toggle:focus-visible { outline: 2px solid #8fb0ff; outline-offset: 2px; }
-nav .off { color: #6f7ca3; cursor: default; }
-nav .off i { margin-left: auto; font-style: normal; font-size: .6875rem; font-weight: 600; padding: .0625rem .5rem; border-radius: 9999px; background: rgb(255 255 255 / .08); }
+aside nav { display: flex; flex-direction: column; gap: .125rem; flex: 1; overflow-y: auto; }
+aside nav a, aside nav .off { display: flex; align-items: center; gap: .75rem; padding: .625rem .75rem; border-radius: .625rem; color: #cdd6ee; font-size: .9375rem; font-weight: 500; text-decoration: none; transition: background .12s, color .12s; }
+aside nav a:hover { background: rgb(255 255 255 / .07); color: #fff; }
+aside nav a.on { background: rgb(255 255 255 / .12); color: #fff; box-shadow: inset 3px 0 0 #e5384f; }
+aside nav a:focus-visible, .who:focus-visible, .toggle:focus-visible { outline: 2px solid #8fb0ff; outline-offset: 2px; }
+aside nav .off { color: #6f7ca3; cursor: default; }
+aside nav .off i { margin-left: auto; font-style: normal; font-size: .6875rem; font-weight: 600; padding: .0625rem .5rem; border-radius: 9999px; background: rgb(255 255 255 / .08); }
 
 .user { position: relative; margin-top: .75rem; padding-top: .75rem; border-top: 1px solid rgb(255 255 255 / .1); }
 .who { display: flex; align-items: center; gap: .75rem; width: 100%; padding: .5rem; border: 0; border-radius: .75rem; background: none; color: #fff; font: inherit; text-align: left; cursor: pointer; }
@@ -47,4 +47,4 @@ main { padding: 1.5rem 1.75rem 2.5rem; min-width: 0; }
   .panel, .closed .panel { margin: .5rem; min-height: calc(100vh - 1rem); }
   main { padding: 1rem 1rem 2rem; }
 }
-@media (prefers-reduced-motion: reduce) { nav a { transition: none; } }
+@media (prefers-reduced-motion: reduce) { aside nav a { transition: none; } }

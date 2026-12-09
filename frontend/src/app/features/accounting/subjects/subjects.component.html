@@ -1,0 +1,107 @@
+<app-shell>
+  <div class="k-page">
+    <div class="k-head">
+      <div>
+        <h1>Subjects</h1>
+        <p class="k-sub">The subjects of each course. Their units decide what a student is billed.</p>
+      </div>
+      @if (canEdit()) { <button type="button" class="k-btn k-btn--primary" (click)="openNew()"><app-icon name="plus" [size]="16" /> Add subject</button> }
+    </div>
+
+    <section class="k-box filters" aria-label="Filter subjects">
+      <div class="k-field wide"><label for="f-c">Course</label>
+        <select id="f-c" class="k-select" [value]="course()" (change)="setFilter(course, v($event))">
+          <option value="">All courses</option>
+          @for (c of courses(); track c.id) { <option [value]="c.id" [selected]="'' + c.id === course()">{{ c.name }}</option> }
+        </select></div>
+      <div class="k-field"><label for="f-y">Year level</label>
+        <select id="f-y" class="k-select" [value]="year()" (change)="setFilter(year, v($event))">
+          <option value="">All years</option>
+          @for (y of [1,2,3,4]; track y) { <option [value]="y" [selected]="'' + y === year()">{{ yr(y) }}</option> }
+        </select></div>
+      <div class="k-field"><label for="f-s">Semester</label>
+        <select id="f-s" class="k-select" [value]="semester()" (change)="setFilter(semester, v($event))">
+          <option value="">All semesters</option>
+          @for (s of [1,2,3]; track s) { <option [value]="s" [selected]="'' + s === semester()">{{ sem(s) }}</option> }
+        </select></div>
+      <div class="k-field wide"><label for="f-q">Search</label>
+        <div class="k-search"><app-icon name="search" [size]="18" /><input id="f-q" class="k-input" type="search" placeholder="Code or name" [value]="q()" (input)="typing(v($event))" /></div></div>
+      <button type="button" class="k-btn" (click)="reset()">Clear</button>
+    </section>
+
+    <div class="count">
+      <span>{{ count() }} {{ archived() ? 'archived ' : '' }}subject(s)</span>
+      <button type="button" class="k-link as-btn" (click)="toggleArchived()">{{ archived() ? 'Show active subjects' : 'Show archived subjects' }}</button>
+    </div>
+
+    @if (error()) {
+      <div class="k-empty" role="alert"><b>Can’t load subjects</b>{{ error() }}</div>
+    } @else if (items(); as list) {
+      @if (list.length) {
+        <ul class="k-rows">
+          @for (s of list; track s.id) {
+            <li class="k-row sub" [style.--tone]="s.is_nstp ? '#d99a0b' : '#1d3fa0'">
+              <div class="main">
+                <p class="code">{{ s.code }}</p>
+                <h3>{{ s.name }}</h3>
+                <div class="meta">
+                  <span class="k-tag">{{ s.course_code }}</span>
+                  <span class="k-tag">{{ yr(s.year_level) }}, {{ sem(s.semester) }}</span>
+                  <span class="k-chip k-chip--info">Lecture {{ s.lec_units }}</span>
+                  @if (s.lab_units > 0) { <span class="k-chip k-chip--warn">Lab {{ s.lab_units }}</span> }
+                  @if (s.is_nstp) { <span class="k-chip">NSTP</span> }
+                </div>
+              </div>
+              @if (canEdit()) {
+                <div class="acts">
+                  @if (s.is_active) {
+                    <button type="button" class="k-btn k-btn--sm" (click)="openEdit(s)"><app-icon name="pencil" [size]="14" /> Edit</button>
+                    <button type="button" class="k-btn k-btn--sm" (click)="setActive(s, false)">Archive</button>
+                  } @else { <button type="button" class="k-btn k-btn--sm" (click)="setActive(s, true)">Restore</button> }
+                </div>
+              }
+            </li>
+          }
+        </ul>
+      } @else { <div class="k-empty"><b>No subjects found</b>Change the filters{{ canEdit() ? ', or add a subject.' : '.' }}</div> }
+    } @else { <div class="k-empty">Loading subjects…</div> }
+  </div>
+
+  @if (drawer()) {
+    <div class="k-scrim" (click)="close()" aria-hidden="true"></div>
+    <div class="k-drawer" role="dialog" aria-modal="true" aria-labelledby="sj-h">
+      <header>
+        <h2 id="sj-h">{{ form().id ? 'Edit subject' : 'Add a subject' }}</h2>
+        <button type="button" class="k-iconbtn" (click)="close()" aria-label="Close"><app-icon name="x" [size]="18" /></button>
+      </header>
+      <div class="body">
+        <div class="k-field"><label for="sj-c">Course</label>
+          <select id="sj-c" class="k-select" (change)="set('course_id', +v($event))">
+            @for (c of courses(); track c.id) { <option [value]="c.id" [selected]="c.id === form().course_id">{{ c.name }}</option> }
+          </select></div>
+        <div class="two">
+          <div class="k-field"><label for="sj-code">Subject code</label><input id="sj-code" class="k-input" maxlength="30" [value]="form().code" (input)="set('code', v($event))" placeholder="e.g. ITC101" /></div>
+          <div class="k-field"><label for="sj-name">Subject name</label><input id="sj-name" class="k-input" maxlength="200" [value]="form().name" (input)="set('name', v($event))" /></div>
+        </div>
+        <div class="two">
+          <div class="k-field"><label for="sj-y">Year level</label>
+            <select id="sj-y" class="k-select" (change)="set('year_level', v($event))">@for (y of [1,2,3,4]; track y) { <option [value]="y" [selected]="'' + y === form().year_level">{{ yr(y) }}</option> }</select></div>
+          <div class="k-field"><label for="sj-s">Semester</label>
+            <select id="sj-s" class="k-select" (change)="set('semester', v($event))">@for (s of [1,2,3]; track s) { <option [value]="s" [selected]="'' + s === form().semester">{{ sem(s) }}</option> }</select></div>
+        </div>
+        <div class="two">
+          <div class="k-field"><label for="sj-l">Lecture units</label><input id="sj-l" class="k-input" type="number" min="0" step="0.5" [value]="form().lec_units" (input)="set('lec_units', v($event))" /><span class="k-hint">Tuition is charged on these.</span></div>
+          <div class="k-field"><label for="sj-b">Laboratory units</label><input id="sj-b" class="k-input" type="number" min="0" step="0.5" [value]="form().lab_units" (input)="set('lab_units', v($event))" /><span class="k-hint">Above 0 means a lab fee is charged once for this subject.</span></div>
+        </div>
+        <label class="check"><input type="checkbox" [checked]="form().is_nstp" (change)="set('is_nstp', $any($event.target).checked)" /> This is an NSTP subject (billed separately)</label>
+        @if (formError()) { <p class="k-err" role="alert">{{ formError() }}</p> }
+      </div>
+      <footer>
+        <button type="button" class="k-btn" (click)="close()">Cancel</button>
+        <button type="button" class="k-btn k-btn--primary" [disabled]="saving()" (click)="save()">{{ form().id ? 'Save changes' : 'Add subject' }}</button>
+      </footer>
+    </div>
+  }
+
+  @if (toast(); as t) { <div class="k-toast" [class.k-toast--bad]="!t.ok" role="status" aria-live="polite">{{ t.msg }}</div> }
+</app-shell>

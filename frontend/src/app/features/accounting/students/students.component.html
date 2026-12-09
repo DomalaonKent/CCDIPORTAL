@@ -1,110 +1,184 @@
 <app-shell>
-  <div class="wrap">
-    <div class="hero">
-      <div>
-        <p class="eyebrow">{{ me()?.position }}</p>
-        <h1>{{ one() ? one().student.name : 'Student Accounts' }}</h1>
-        <p class="sub">{{ one() ? one().student.student_number + ' | ' + one().student.course : 'I-click ang student para makita ang ledger.' }}</p>
-      </div>
-      @if (one()) { <a class="btn" routerLink="/accounting/students">Bumalik sa listahan</a> }
-    </div>
-
-    @if (msg()) { <div class="alert" [class.green]="ok()" [class.red]="!ok()"><div>{{ msg() }}</div></div> }
-
+  <div class="k-page">
     @if (one(); as x) {
-      @if (me()?.can_assess) { <app-student-form [sid]="x.student.id" (saved)="loadOne()" /> }
-      <div class="stat t-red"><p class="cap">Balance</p><p class="val big">{{ peso(x.student.balance) }}</p></div>
+      <!-- ============ ONE STUDENT ============ -->
+      <a class="back" routerLink="/accounting/students"><app-icon name="chevron-left" [size]="16" /> All students</a>
 
-      @if (me()?.can_pay && x.student.balance > 0) {
-        <div class="card pad">
-          <h2>Tumanggap ng bayad</h2>
-          <div class="form-grid">
-            <label class="field">Halaga<input #amt class="ui-input" type="number" min="0.01" step="0.01" /></label>
-            <label class="field">Paraan<select #how class="ui-select"><option value="cash">Cash</option><option value="gcash">GCash</option><option value="bank">Bank</option></select></label>
-            <label class="field">OR number<input #orn class="ui-input" /></label>
-            <button class="btn primary full" [disabled]="busy()" (click)="pay(amt.value, orn.value, how.value)">I-record ang bayad</button>
+      <div class="k-head">
+        <div class="who">
+          <span class="av" aria-hidden="true">{{ initials(x.student.name) }}</span>
+          <div>
+            <h1>{{ x.student.name }}</h1>
+            <p class="k-sub">{{ x.student.student_number }}, {{ x.student.course }}, year {{ x.student.year_level }}</p>
           </div>
         </div>
+        <div class="dl">
+          @if (x.assessment) { <app-pdf [path]="'assessment/' + x.student.id" label="Assessment PDF" /> }
+          <app-pdf [path]="'ledger/' + x.student.id" label="Ledger PDF" />
+        </div>
+      </div>
+
+      @if (msg()) { <p class="note" [class.bad]="!ok()" [attr.role]="ok() ? 'status' : 'alert'">{{ msg() }}</p> }
+
+      <section class="k-box bal" [class.owed]="x.student.balance > 0">
+        <div>
+          <p class="k-label">Balance to pay</p>
+          <p class="amount">{{ peso(x.student.balance) }}</p>
+        </div>
+        @if (x.student.balance > 0) { <span class="k-chip k-chip--bad">Has a balance</span> } @else { <span class="k-chip k-chip--ok">Paid in full</span> }
+        @if (me()?.can_assess) { <app-student-form class="edit" [sid]="x.student.id" (saved)="loadOne()" /> }
+      </section>
+
+      <section class="k-box pane" aria-labelledby="sch-h">
+        <h2 id="sch-h" class="k-h2">Payment schedule
+          @if (x.assessment) { <span class="k-hint">{{ x.assessment.school_year }}, semester {{ x.assessment.semester }}, total {{ peso(x.assessment.total) }}</span> }
+        </h2>
+        @if (x.terms.length) {
+          <ul class="terms">
+            @for (t of x.terms; track t.id) {
+              <li>
+                <span class="tn"><b>{{ t.term_name }}</b><small>{{ t.due_date ? 'Due ' + date(t.due_date) : 'No due date set' }}</small></span>
+                <span class="ta"><small>Amount</small>{{ peso(t.amount) }}</span>
+                <span class="ta"><small>Remaining</small><b [class.bad]="t.balance > 0">{{ peso(t.balance) }}</b></span>
+                <span class="k-chip" [class]="chip(termStatus[t.status]?.cls)">{{ termStatus[t.status]?.label || t.status }}</span>
+              </li>
+            }
+          </ul>
+        } @else { <p class="none">No assessment yet. Create one below to bill this student.</p> }
+      </section>
+
+      @if (me()?.can_pay && x.student.balance > 0) {
+        <section class="k-box pane" aria-labelledby="pay-h">
+          <h2 id="pay-h" class="k-h2">Record a payment</h2>
+          <div class="grid">
+            <div class="k-field">
+              <label for="p-a">Amount received (₱)</label>
+              <input id="p-a" class="k-input" type="number" min="0.01" step="0.01" [value]="payAmount()" (input)="payAmount.set(v($event))" />
+              <button type="button" class="k-link as-btn" (click)="payFull()">Pay the full balance</button>
+            </div>
+            <div class="k-field">
+              <label for="p-m">Paid by</label>
+              <select id="p-m" class="k-select" [value]="payMethod()" (change)="payMethod.set(v($event))"><option value="cash">Cash</option><option value="gcash">GCash</option><option value="bank">Bank transfer</option></select>
+            </div>
+            <div class="k-field">
+              <label for="p-o">Official receipt (OR) number</label>
+              <input id="p-o" class="k-input" [value]="payOr()" (input)="payOr.set(v($event))" />
+            </div>
+          </div>
+          <div><button type="button" class="k-btn k-btn--primary" [disabled]="busy()" (click)="pay()">Record payment</button></div>
+        </section>
       }
 
       @if (me()?.can_assess && x.student.balance <= 0) {
-        <div class="card pad" (input)="preview.set(null)">
-          <h2>Gumawa ng assessment</h2>
-          <div class="form-grid">
-            <label class="field">School year<input #sy class="ui-input" value="2026-2027" /></label>
-            <label class="field">Semester<select #sem class="ui-select"><option value="1">1st</option><option value="2">2nd</option><option value="3">Summer</option></select></label>
-            <label class="field">Year level<input #yl class="ui-input" type="number" min="1" max="6" [value]="x.student.year_level || 1" /></label>
-            <label class="field">Lecture units (hindi kasama ang NSTP)<input #lec class="ui-input" type="number" min="0" value="0" /></label>
-            <label class="field">Bilang ng subject na may lab<input #lab class="ui-input" type="number" min="0" value="0" /></label>
-            <label class="field">NSTP units<input #nstp class="ui-input" type="number" min="0" step="0.5" value="0" /></label>
-            <label class="field">Discount %<input #dc class="ui-input" type="number" min="0" max="100" value="0" /></label>
-            <label class="field">Pangalan ng discount<input #dn class="ui-input" /></label>
-            <button class="btn full" [disabled]="busy()" (click)="assess(false, sy.value, sem.value, yl.value, lec.value, lab.value, nstp.value, dc.value, dn.value)">Kuwentahin muna</button>
+        <section class="k-box pane" aria-labelledby="as-h">
+          <h2 id="as-h" class="k-h2">Create an assessment</h2>
+          <div class="grid">
+            <div class="k-field"><label for="a-sy">School year</label><input id="a-sy" class="k-input" [value]="sy()" (input)="sy.set(v($event)); preview.set(null)" /></div>
+            <div class="k-field"><label for="a-sem">Semester</label>
+              <select id="a-sem" class="k-select" [value]="sem()" (change)="sem.set(v($event)); preview.set(null)"><option value="1">1st semester</option><option value="2">2nd semester</option><option value="3">Summer</option></select></div>
+            <div class="k-field"><label for="a-yl">Year level</label><input id="a-yl" class="k-input" type="number" min="1" max="6" [value]="year()" (input)="year.set(v($event)); preview.set(null)" /></div>
           </div>
+          <div class="fill">
+            <button type="button" class="k-btn" (click)="fillFromCurriculum()"><app-icon name="layers" [size]="16" /> Fill units from the curriculum</button>
+            <span class="k-hint" role="status">{{ fillNote() || 'Uses the subjects set up in Subjects for this course, year level and semester.' }}</span>
+          </div>
+          <div class="grid">
+            <div class="k-field"><label for="a-lec">Lecture units</label><input id="a-lec" class="k-input" type="number" min="0" step="0.5" [value]="lec()" (input)="lec.set(v($event)); preview.set(null)" /><span class="k-hint">Do not include NSTP.</span></div>
+            <div class="k-field"><label for="a-lab">Subjects with a laboratory</label><input id="a-lab" class="k-input" type="number" min="0" [value]="lab()" (input)="lab.set(v($event)); preview.set(null)" /></div>
+            <div class="k-field"><label for="a-ns">NSTP units</label><input id="a-ns" class="k-input" type="number" min="0" step="0.5" [value]="nstp()" (input)="nstp.set(v($event)); preview.set(null)" /></div>
+            <div class="k-field"><label for="a-d">Discount (%)</label><input id="a-d" class="k-input" type="number" min="0" max="100" [value]="disc()" (input)="disc.set(v($event)); preview.set(null)" /></div>
+            <div class="k-field"><label for="a-dn">Discount name</label><input id="a-dn" class="k-input" [value]="discName()" (input)="discName.set(v($event))" placeholder="e.g. Academic scholar" /></div>
+          </div>
+          <div><button type="button" class="k-btn" [disabled]="busy()" (click)="assess(false)">Calculate first</button></div>
+
           @if (preview(); as p) {
-            <div class="infobox">
-              <p>Tuition {{ peso(p.tuition) }} | Lab {{ peso(p.lab) }} | Misc {{ peso(p.misc) }} | Discount {{ peso(p.discount) }}</p>
-              @for (t of p.terms; track t.term_name) { <p>{{ t.term_name }}: {{ peso(t.amount) }}</p> }
-              <p><b>Total: {{ peso(p.total) }}</b></p>
-              <button class="btn primary" [disabled]="busy()" (click)="assess(true, sy.value, sem.value, yl.value, lec.value, lab.value, nstp.value, dc.value, dn.value)">I-save sa ledger</button>
+            <div class="calc" role="status">
+              <dl>
+                <div><dt>Tuition</dt><dd>{{ peso(p.tuition) }}</dd></div>
+                <div><dt>Laboratory</dt><dd>{{ peso(p.lab) }}</dd></div>
+                <div><dt>Miscellaneous</dt><dd>{{ peso(p.misc) }}</dd></div>
+                <div><dt>Discount</dt><dd>- {{ peso(p.discount) }}</dd></div>
+                <div class="tot"><dt>Total</dt><dd>{{ peso(p.total) }}</dd></div>
+              </dl>
+              <ul class="split">
+                @for (t of p.terms; track t.term_name) { <li><span>{{ t.term_name }}</span><b>{{ peso(t.amount) }}</b></li> }
+              </ul>
+              <button type="button" class="k-btn k-btn--primary" [disabled]="busy()" (click)="assess(true)">Save to the ledger</button>
             </div>
           }
-        </div>
+        </section>
       }
 
-      <div class="tbl-wrap"><table class="tbl">
-        <thead><tr><th>Term</th><th class="r">Amount</th><th class="r">Balance</th><th>Status</th></tr></thead>
-        <tbody>
-          @for (t of x.terms; track t.id) {
-            <tr><td>{{ t.term_name }}</td><td class="r">{{ peso(t.amount) }}</td><td class="r">{{ peso(t.balance) }}</td><td>{{ termStatus[t.status]?.label || t.status }}</td></tr>
-          } @empty { <tr><td colspan="4">Wala pang assessment.</td></tr> }
-        </tbody>
-      </table></div>
+      <section class="k-box pane" aria-labelledby="lg-h">
+        <h2 id="lg-h" class="k-h2">Transaction history</h2>
+        @if (x.transactions.length) {
+          <ul class="ledger">
+            @for (t of x.transactions; track t.id) {
+              <li>
+                <span class="ld">{{ date(t.created_at) }}</span>
+                <span class="lt"><b>{{ t.description }}</b><small>{{ t.or_number ? 'OR ' + t.or_number : 'Ref ' + t.reference }}</small></span>
+                <span class="la" [class.ok]="t.kind === 'payment'">{{ t.kind === 'payment' ? '+' : '' }}{{ peso(t.amount) }}</span>
+                @if (t.kind === 'charge') { <span class="k-chip">Charge</span> } @else { <span class="k-chip" [class]="chip(txStatus[t.status]?.cls)">{{ txStatus[t.status]?.label }}</span> }
+                @if (t.kind === 'payment' && t.status === 'paid') { <app-pdf [path]="'receipt/' + t.id" label="Receipt" /> }
+              </li>
+            }
+          </ul>
+        } @else { <p class="none">No transactions yet.</p> }
+      </section>
+    } @else {
+      <!-- ============ LIST ============ -->
+      <div class="k-head">
+        <div>
+          <h1>Student Fee Management</h1>
+          <p class="k-sub">Find a student to see their balance, record a payment or create an assessment.</p>
+        </div>
+        <div class="dl">
+          <a class="k-btn" routerLink="/accounting/transactions"><app-icon name="receipt" [size]="16" /> All transactions</a>
+          <a class="k-btn" routerLink="/accounting/due-dates"><app-icon name="calendar" [size]="16" /> Due dates</a>
+          @if (me()?.can_assess) { <app-student-form (saved)="load()" /> }
+        </div>
+      </div>
 
-      <h2>Ledger</h2>
-      <div class="filters">
-        @if (x.assessment) { <app-pdf [path]="'assessment/' + x.student.id" label="Assessment PDF" /> }
-        <app-pdf [path]="'ledger/' + x.student.id" label="Ledger PDF" />
-        @for (t of x.transactions; track t.id) {
-          @if (t.kind === 'payment' && t.status === 'paid') { <app-pdf [path]="'receipt/' + t.id" [label]="'Resibo ' + t.or_number" /> }
-        }
+      @if (msg()) { <p class="note" [class.bad]="!ok()" role="alert">{{ msg() }}</p> }
+
+      <div class="toolbar">
+        <div class="k-seg" role="group" aria-label="Which students">
+          <button type="button" [attr.aria-pressed]="!balanceOnly()" (click)="filter(false)">All students</button>
+          <button type="button" [attr.aria-pressed]="balanceOnly()" (click)="filter(true)">With a balance</button>
+        </div>
+        <div class="k-search grow">
+          <app-icon name="search" [size]="18" />
+          <input class="k-input" type="search" placeholder="Search by name or student number" aria-label="Search students" [value]="q()" (input)="typing(v($event))" />
+        </div>
       </div>
-      <div class="tbl-wrap"><table class="tbl">
-        <thead><tr><th>Date</th><th>Detalye</th><th>OR / Reference</th><th class="r">Amount</th><th>Status</th></tr></thead>
-        <tbody>
-          @for (t of x.transactions; track t.id) {
-            <tr><td>{{ date(t.created_at) }}</td><td>{{ t.description }}</td><td class="mono">{{ t.or_number || t.reference }}</td><td class="r">{{ peso(t.amount) }}</td>
-              <td>{{ t.kind === 'charge' ? 'Charge' : txStatus[t.status]?.label }}</td></tr>
-          } @empty { <tr><td colspan="5">Wala pang transaction.</td></tr> }
-        </tbody>
-      </table></div>
-    } @else if (list(); as l) {
-      @if (me()?.can_assess) { <app-student-form (saved)="load()" /> }
-      <div class="card">
-        <div class="tabs">
-          <button [class.on]="!balanceOnly" (click)="filter(false)">Lahat ng students</button>
-          <button [class.on]="balanceOnly" (click)="filter(true)">May balance</button>
+
+      @if (list(); as l) {
+        <div class="summary">
+          <span><b>{{ l.total }}</b> student(s)</span>
+          <span>Total balance <b class="bad">{{ peso(l.total_balance) }}</b></span>
+          <span class="sp"></span>
+          <button type="button" class="k-btn k-btn--sm" (click)="download()">Excel (CSV)</button>
+          <app-pdf [path]="'students?balance_only=' + balanceOnly() + '&q=' + encode(q())" label="PDF" />
         </div>
-        <div class="filters">
-          <input #s class="ui-input grow" placeholder="Pangalan o student number, tapos Enter" [value]="q" (keyup.enter)="search(s.value)" />
-          <button class="btn" (click)="download()">I-download sa Excel (CSV)</button>
-          <app-pdf [path]="'students?balance_only=' + balanceOnly + '&q=' + encode(q)" label="Download PDF" />
-        </div>
-        <p class="pad">{{ l.total }} student(s) | Kabuuang balance: <b>{{ peso(l.total_balance) }}</b></p>
-        <div class="tbl-wrap"><table class="tbl">
-          <thead><tr><th>Student no.</th><th>Pangalan</th><th>Course</th><th class="r">Balance</th><th></th></tr></thead>
-          <tbody>
+
+        @if (l.items.length) {
+          <ul class="k-rows">
             @for (r of l.items; track r.id) {
-              <tr><td class="mono">{{ r.student_number }}</td><td>{{ r.name }}</td><td>{{ r.course }} {{ r.year_level }}</td><td class="r">{{ peso(r.balance) }}</td>
-                <td><button class="btn sm2" (click)="open(r.id)">Buksan</button></td></tr>
-            } @empty { <tr><td colspan="5">Walang nahanap.</td></tr> }
-          </tbody>
-        </table></div>
-        <div class="pager"><span>Page {{ l.page }} of {{ l.pages }}</span><div>
-          <button class="btn sm2" [disabled]="l.page <= 1" (click)="load(l.page - 1)">Prev</button>
-          <button class="btn sm2" [disabled]="l.page >= l.pages" (click)="load(l.page + 1)">Next</button>
-        </div></div>
-      </div>
+              <li class="k-row people" [style.--tone]="r.balance > 0 ? '#d14343' : '#16a34a'">
+                <span class="av" aria-hidden="true">{{ initials(r.name) }}</span>
+                <div class="pn"><h3>{{ r.name }}</h3><p>{{ r.student_number }}, {{ r.course }} year {{ r.year_level }}</p></div>
+                @if (r.balance > 0) { <span class="k-chip k-chip--bad">Owes {{ peso(r.balance) }}</span> } @else { <span class="k-chip k-chip--ok">Paid in full</span> }
+                <button type="button" class="k-btn k-btn--sm" (click)="open(r.id)" [attr.aria-label]="'Open ' + r.name">Open</button>
+              </li>
+            }
+          </ul>
+          <div class="pager">
+            <span>Page {{ l.page }} of {{ l.pages }}</span>
+            <div><button type="button" class="k-btn k-btn--sm" [disabled]="l.page <= 1" (click)="load(l.page - 1)">Previous</button>
+              <button type="button" class="k-btn k-btn--sm" [disabled]="l.page >= l.pages" (click)="load(l.page + 1)">Next</button></div>
+          </div>
+        } @else { <div class="k-empty"><b>No students found</b>Try another name or number, or switch to “All students”.</div> }
+      } @else { <div class="k-empty">Loading students…</div> }
     }
   </div>
 </app-shell>

@@ -1,0 +1,64 @@
+<app-shell>
+  <div class="k-page">
+    <div class="k-head">
+      <div>
+        <h1>Curriculum Presets</h1>
+        <p class="k-sub">One preset is the subject list for a course, year level and semester. When you create an assessment, the units are filled in from it.</p>
+      </div>
+    </div>
+
+    <div class="k-pills" role="group" aria-label="Filter by course">
+      <button type="button" class="k-pill" [attr.aria-pressed]="pick() === 0" (click)="pick.set(0)">All courses</button>
+      @for (c of courses(); track c.id) {
+        <button type="button" class="k-pill" [attr.aria-pressed]="pick() === c.id" (click)="pick.set(c.id)">{{ c.name }}</button>
+      }
+    </div>
+
+    @if (error()) {
+      <div class="k-empty" role="alert"><b>Can’t load presets</b>{{ error() }}</div>
+    } @else if (presets()) {
+      @for (c of shown(); track c.id) {
+        <section class="k-box course" [attr.aria-labelledby]="'c-' + c.id">
+          <h2 class="k-h2" [id]="'c-' + c.id">{{ c.name }}</h2>
+          <div class="matrix">
+            @for (y of years; track y) {
+              <div class="yr">
+                <h3>{{ yr(y) }}</h3>
+                <div class="cells">
+                  @for (s of sems; track s) {
+                    @let p = cell(c.id, y, s);
+                    <div class="cell" [class.off]="p && !p.is_active" [class.empty]="!p">
+                      <p class="sn">{{ sem(s) }}</p>
+                      @if (p) {
+                        <p class="nums"><b>{{ p.lec_units }}</b> lecture units</p>
+                        <p class="sub">{{ p.lab_subjects }} lab subject(s), {{ p.subject_count }} subject(s)</p>
+                        @if (p.nstp_units > 0) { <p class="sub">NSTP {{ p.nstp_units }} units</p> }
+                        @if (p.subject_count === 0) { <p class="warn">No subjects yet</p> }
+                        <div class="ca">
+                          <a class="k-btn k-btn--sm" routerLink="/accounting/subjects" [queryParams]="{ course: c.id, year: y, sem: s }">View subjects <app-icon name="chevron-right" [size]="14" /></a>
+                          @if (canEdit()) {
+                            @if (removeId() === p.id) {
+                              <button type="button" class="k-btn k-btn--sm k-btn--danger" (click)="remove(p)">Remove preset</button>
+                              <button type="button" class="k-btn k-btn--sm" (click)="removeId.set(null)">Keep</button>
+                            } @else {
+                              <button type="button" class="k-btn k-btn--sm" (click)="setActive(p, !p.is_active)" [attr.aria-pressed]="p.is_active">{{ p.is_active ? 'On' : 'Off' }}</button>
+                              <button type="button" class="k-iconbtn" (click)="removeId.set(p.id)" [attr.aria-label]="'Remove preset for ' + yr(y) + ', ' + sem(s)"><app-icon name="trash" [size]="16" /></button>
+                            }
+                          }
+                        </div>
+                      } @else if (canEdit()) {
+                        <button type="button" class="mk" (click)="create(c.id, y, s)"><app-icon name="plus" [size]="16" /> Create preset</button>
+                      } @else { <p class="sub">No preset</p> }
+                    </div>
+                  }
+                </div>
+              </div>
+            }
+          </div>
+        </section>
+      }
+    } @else { <div class="k-empty">Loading presets…</div> }
+  </div>
+
+  @if (toast(); as t) { <div class="k-toast" [class.k-toast--bad]="!t.ok" role="status" aria-live="polite">{{ t.msg }}</div> }
+</app-shell>

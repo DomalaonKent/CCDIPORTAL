@@ -1,7 +1,7 @@
 from fastapi import Depends, FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from . import accounting, auth, manage, office, pdfs, password_reset, portal, registration, student_payments
+from . import accounting, auth, catalog, manage, office, pdfs, password_reset, portal, registration, student_payments
 from .config import settings
 from .deps import require_roles
 
@@ -23,6 +23,7 @@ app.include_router(student_payments.router)
 app.include_router(student_payments.accounting_router, dependencies=[Depends(accounting.payment_guard)])
 app.include_router(accounting.router)
 app.include_router(office.router)
+app.include_router(catalog.router)
 app.include_router(pdfs.router)
 app.include_router(manage.router)
 

@@ -5,8 +5,8 @@ import { API_URL } from '../../core/config';
 /** <app-pdf path="report?start=..." label="..." /> : isang click, download agad. */
 @Component({
   selector: 'app-pdf',
-  template: `<button type="button" class="b" [disabled]="busy()" (click)="get($event)">{{ busy() ? 'Ginagawa…' : label() }}</button>`,
-  styles: `.b { border: 1px solid #fecaca; background: #fff; color: #b91c1c; border-radius: .5rem; padding: .375rem .75rem; font: inherit; font-size: .8125rem; font-weight: 600; cursor: pointer; }`,
+  template: `<button type="button" class="b" [disabled]="busy()" (click)="get($event)">{{ busy() ? 'Preparing…' : label() }}</button>`,
+  styles: `.b { display: inline-flex; align-items: center; min-height: 2.5rem; padding: .5rem 1rem; border: 1px solid #e3e8f1; background: #fff; color: #14213d; border-radius: .625rem; font: inherit; font-size: .9375rem; font-weight: 600; cursor: pointer; white-space: nowrap; } .b:hover { background: #f4f6fb; } .b:disabled { opacity: .6; } .b:focus-visible { outline: 2px solid #1d3fa0; outline-offset: 2px; }`,
 })
 export class PdfButton {
   private http = inject(HttpClient);
@@ -28,7 +28,7 @@ export class PdfButton {
       },
       error: async (e) => {
         this.busy.set(false);
-        let msg = 'Hindi ma-download ang PDF.';
+        let msg = 'The PDF could not be downloaded.';
         try { msg = JSON.parse(await e.error.text()).detail || msg; } catch { /* default */ }
         alert(msg);
       },
