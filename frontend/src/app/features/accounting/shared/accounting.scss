@@ -1,0 +1,9 @@
+.bar { display: flex; gap: .5rem; flex-wrap: wrap; align-items: center; margin: .5rem 0; }
+.form { display: grid; grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr)); gap: .75rem; margin: 1rem 0; }
+label { display: flex; flex-direction: column; gap: .25rem; font-size: .8rem; }
+input, select { border: 1px solid var(--border); border-radius: .5rem; padding: .5rem .75rem; font: inherit; }
+.scroll { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; margin: .75rem 0; font-size: .875rem; }
+td, th { padding: .6rem .5rem; border-bottom: 1px solid var(--border); text-align: left; }
+.r { text-align: right; }
+.cap1 { text-transform: capitalize; }

@@ -1,3 +1,4 @@
+import { PdfButton } from '../../../shared/components/pdf-button.component';
 import { Component, DestroyRef, computed, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { AppShell } from '../../../shared/components/app-shell/app-shell.component';
@@ -11,7 +12,7 @@ type Tab = 'fees' | 'subjects' | 'history';
 /** View Account — katumbas ng Student/AccountOverview.vue ng lumang system. */
 @Component({
   selector: 'app-student-account',
-  imports: [AppShell, Icon, RouterLink],
+  imports: [AppShell, Icon, RouterLink, PdfButton],
   templateUrl: './account.component.html',
   styleUrls: ['../../../shared/styles/dash.scss', '../../../shared/styles/student.scss'],
 })

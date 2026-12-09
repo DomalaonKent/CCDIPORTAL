@@ -1,4 +1,4 @@
-    <app-shell>
+<app-shell>
       <div class="wrap">
         <div class="head">
           <div>
@@ -51,9 +51,9 @@
               <div class="mini"><p class="xs muted">Recent Payments</p><p class="big green">{{ peso(x.studentFeeStats.recent_payments_amount) }}</p><p class="xs muted">Last 30 days</p></div>
             </div>
             <div class="grid3 acts">
-              <span class="tile off">Create Assessment <span class="soon">Soon</span></span>
-              <span class="tile off">View All Students <span class="soon">Soon</span></span>
-              <span class="tile off">Outstanding Balance <span class="soon">Soon</span></span>
+              <a class="tile" routerLink="/accounting/students">Create Assessment</a>
+              <a class="tile" routerLink="/accounting/students">View All Students</a>
+              <a class="tile" routerLink="/accounting/students" [queryParams]="{ filter: 'balance' }">Outstanding Balance</a>
             </div>
           </div>
 
@@ -113,4 +113,3 @@
         }
       </div>
     </app-shell>
-  

@@ -1,4 +1,4 @@
-    <app-shell>
+<app-shell>
       <div class="wrap">
         <div class="hero">
           <div>
@@ -20,6 +20,7 @@
 
         <div class="card">
           <div class="filters">
+            <app-pdf path="ledger/0" label="Download lahat (PDF)" />
             <input class="ui-input grow" type="search" placeholder="Search reference, OR number or description…" [value]="q()" (input)="onSearch(v($event))" />
             <select class="ui-select" (change)="setKind(v($event))">
               <option value="">All types</option>
@@ -55,7 +56,8 @@
                       <td>{{ channel(t.payment_channel) }}</td>
                       <td class="r"><b>{{ peso(t.amount) }}</b></td>
                       <td class="c"><span class="badge" [class]="'badge ' + status(t.status).cls">{{ status(t.status).label }}</span></td>
-                      <td class="c"><button type="button" class="btn blue-soft sm2" (click)="open(t.id); $event.stopPropagation()">View</button></td>
+                      <td class="c"><button type="button" class="btn blue-soft sm2" (click)="open(t.id); $event.stopPropagation()">View</button>
+                        @if (t.kind === 'payment' && t.status === 'paid') { <app-pdf [path]="'receipt/' + t.id" label="Resibo" /> }</td>
                     </tr>
                   }
                 </tbody>
@@ -139,4 +141,3 @@
         </div>
       }
     </app-shell>
-  

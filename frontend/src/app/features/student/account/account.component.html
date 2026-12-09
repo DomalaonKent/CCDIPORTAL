@@ -1,8 +1,9 @@
-    <app-shell>
+<app-shell>
       <div class="wrap">
         @if (error()) {
           <div class="card empty">{{ error() }}</div>
         } @else if (d(); as d) {
+          <div class="filters"><app-pdf path="assessment/0" label="Download Assessment PDF" /><app-pdf path="ledger/0" label="Download Ledger PDF" /></div>
           <div class="hero">
             <div>
               <p class="eyebrow">Student Portal</p>
@@ -184,4 +185,3 @@
         }
       </div>
     </app-shell>
-  

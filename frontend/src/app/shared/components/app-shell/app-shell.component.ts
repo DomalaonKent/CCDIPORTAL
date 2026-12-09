@@ -23,18 +23,20 @@ export class AppShell {
         return [
           { label: 'Dashboard', link: '/admin', exact: true },
           { label: 'Registration Approvals', link: '/registrations' },
-          { label: 'Users' }, { label: 'Student Overview' }, { label: 'Student Archive' }, { label: 'Financial Reports' },
+          { label: 'Users' }, { label: 'Student Accounts', link: '/accounting/students' }, { label: 'Student Archive' }, { label: 'Financial Reports', link: '/accounting/reports' },
         ];
       case 'accounting':
         return [
           { label: 'Accounting Dashboard', link: '/accounting', exact: true },
           { label: 'Registration Approvals', link: '/registrations' },
-          { label: 'Student Fee Management' }, { label: 'Financial Reports' }, { label: 'Fee Settings' },
-          { label: 'Payment Approvals', link: '/accounting/payments' }, { label: 'Notifications' },
+          { label: 'Student Accounts', link: '/accounting/students' }, { label: 'Transactions', link: '/accounting/transactions' },
+          { label: 'Due Dates', link: '/accounting/due-dates' }, { label: 'Financial Reports', link: '/accounting/reports' }, { label: 'Fee Settings', link: '/accounting/fees' },
+          { label: 'Payment Approvals', link: '/accounting/payments' }, { label: 'Notifications', link: '/accounting/notifications' },
         ];
       default:
         return [{ label: 'Dashboard', link: '/student', exact: true }, { label: 'My Account', link: '/student/account' },
-          { label: 'Make Payment', link: '/student/payment' }, { label: 'Transaction History', link: '/student/transactions' }];
+          { label: 'Make Payment', link: '/student/payment' }, { label: 'Transaction History', link: '/student/transactions' },
+          { label: 'Notifications', link: '/student/notifications' }];
     }
   });
 }

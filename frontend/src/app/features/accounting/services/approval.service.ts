@@ -91,6 +91,10 @@ export class ApprovalService {
     return this.http.post<{ ok: boolean }>(`${this.base}/${id}/reject`, { reason });
   }
 
+  requestRevision(id: number, notes: string): Observable<{ ok: boolean }> {
+    return this.http.post<{ ok: boolean }>(`${this.base}/${id}/request-revision`, { notes });
+  }
+
   /** Blob ang kinukuha (may Authorization header) para mabuksan ang private na file. */
   document(id: number, kind: DocKind): Observable<Blob> {
     return this.http.get(`${this.base}/${id}/document/${kind}`, { responseType: 'blob' });

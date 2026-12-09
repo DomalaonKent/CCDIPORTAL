@@ -63,6 +63,52 @@ export const routes: Routes = [
     loadComponent: () => import('./features/accounting/payments/payments.component').then((m) => m.AccountingPayments),
   },
   {
+    path: 'accounting/students',
+    canActivate: [authGuard, roleGuard('accounting', 'administrator')],
+    loadComponent: () => import('./features/accounting/students/students.component').then((m) => m.AccountingStudents),
+  },
+  {
+    path: 'accounting/students/:id',
+    canActivate: [authGuard, roleGuard('accounting', 'administrator')],
+    loadComponent: () => import('./features/accounting/students/students.component').then((m) => m.AccountingStudents),
+  },
+  {
+    path: 'accounting/reports',
+    data: { view: 'reports' },
+    canActivate: [authGuard, roleGuard('accounting', 'administrator')],
+    loadComponent: () => import('./features/accounting/office/office.component').then((m) => m.Office),
+  },
+  {
+    path: 'accounting/fees',
+    data: { view: 'fees' },
+    canActivate: [authGuard, roleGuard('accounting', 'administrator')],
+    loadComponent: () => import('./features/accounting/office/office.component').then((m) => m.Office),
+  },
+  {
+    path: 'accounting/notifications',
+    data: { view: 'notices' },
+    canActivate: [authGuard, roleGuard('accounting', 'administrator')],
+    loadComponent: () => import('./features/accounting/office/office.component').then((m) => m.Office),
+  },
+  {
+    path: 'student/notifications',
+    data: { view: 'notices' },
+    canActivate: [authGuard, roleGuard('student')],
+    loadComponent: () => import('./features/accounting/office/office.component').then((m) => m.Office),
+  },
+  {
+    path: 'accounting/transactions',
+    data: { view: 'tx' },
+    canActivate: [authGuard, roleGuard('accounting', 'administrator')],
+    loadComponent: () => import('./features/accounting/manage/manage.component').then((m) => m.Manage),
+  },
+  {
+    path: 'accounting/due-dates',
+    data: { view: 'due' },
+    canActivate: [authGuard, roleGuard('accounting', 'administrator')],
+    loadComponent: () => import('./features/accounting/manage/manage.component').then((m) => m.Manage),
+  },
+  {
     path: 'admin',
     canActivate: [authGuard, roleGuard('administrator')],
     loadComponent: () => import('./features/admin/dashboard/dashboard.component').then((m) => m.AdminDashboard),

@@ -1,0 +1,15 @@
+<app-shell>
+  <div class="wrap">
+    <a routerLink="/accounting/students">← Back to students</a>
+    @if (msg()) { <div class="card pad">{{ msg() }}</div> }
+    @if (student(); as s) {
+      <div class="card pad">
+        <h1>Receive Cash Payment</h1>
+        <p class="sub">{{ s.name }} · {{ s.student_number }}</p>
+        <p>Balance: <b>{{ peso(s.balance) }}</b></p>
+        <div class="form"><label>Amount received<input #amt type="number" min="1" step="0.01" /></label></div>
+        <button class="btn primary" type="button" [disabled]="busy()" (click)="pay(amt.value)">Receive Payment</button>
+      </div>
+    }
+  </div>
+</app-shell>

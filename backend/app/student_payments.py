@@ -541,8 +541,15 @@ def _lock_open_payment(db: Session, tx_id: int):
     return r
 
 
+def cashier(db: Session = Depends(get_db), user: User = Depends(verifiers)) -> User:
+    p = db.execute(text("SELECT position FROM accounting_staff WHERE user_id = :u"), {"u": user.id}).scalar()
+    if user.role == "accounting" and (p or "").lower() in ("bookkeeper", "accounting staff"):
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "Only the Cashier can approve or reject payments.")
+    return user
+
+
 @accounting_router.post("/{tx_id}/approve")
-def approve_payment(tx_id: int, db: Session = Depends(get_db), user: User = Depends(verifiers)):
+def approve_payment(tx_id: int, db: Session = Depends(get_db), user: User = Depends(cashier)):
     tx = _lock_open_payment(db, tx_id)
     meta = tx["meta"] or {}
     terms = _terms(db, tx["assessment_id"], lock=True)
@@ -592,7 +599,7 @@ def approve_payment(tx_id: int, db: Session = Depends(get_db), user: User = Depe
 
 
 @accounting_router.post("/{tx_id}/reject")
-def reject_payment(tx_id: int, body: RejectIn, db: Session = Depends(get_db), user: User = Depends(verifiers)):
+def reject_payment(tx_id: int, body: RejectIn, db: Session = Depends(get_db), user: User = Depends(cashier)):
     _lock_open_payment(db, tx_id)
     db.execute(
         text("UPDATE transactions SET status = 'failed', recorded_by = :uid, meta = meta || CAST(:m AS jsonb) WHERE id = :id"),

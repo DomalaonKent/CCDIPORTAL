@@ -1,4 +1,4 @@
-    <app-shell>
+<app-shell>
     <main>
       <a routerLink="/registrations" class="back"><app-icon name="chevron-left" [size]="16" /> Back to list</a>
 
@@ -11,6 +11,7 @@
           <div class="actions">
             <span [class]="'badge ' + r.status">{{ r.status_label }}</span>
             @if (isOpen()) {
+              @if (r.status === 'pending') { <button type="button" class="btn plain" [disabled]="busy()" (click)="revise(r)">Request revision</button> }
               <button type="button" class="btn reject" [disabled]="busy()" (click)="showReject.set(true)">
                 <app-icon name="circle-x" [size]="16" /> Reject
               </button>
@@ -97,4 +98,3 @@
         </div>
       </div>
     }
-  

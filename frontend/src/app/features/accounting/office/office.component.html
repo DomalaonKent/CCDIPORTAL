@@ -1,0 +1,76 @@
+<app-shell>
+  <div class="wrap">
+    <div class="hero"><h1>{{ title }}</h1></div>
+    @if (msg()) { <div class="alert" [class.green]="ok()" [class.red]="!ok()"><div>{{ msg() }}</div></div> }
+
+    @if (data(); as d) {
+      @switch (view) {
+        @case ('reports') {
+          <div class="card filters">
+            <label class="field">Mula<input #from class="ui-input" type="date" [value]="start" /></label>
+            <label class="field">Hanggang<input #to class="ui-input" type="date" [value]="end" /></label>
+            <button class="btn primary" (click)="range(from.value, to.value)">Ipakita</button>
+            <button class="btn" (click)="download()">I-download sa Excel (CSV)</button>
+            <app-pdf [path]="'report?start=' + start + '&end=' + end" label="Report PDF" />
+            <app-pdf [path]="'yearly?year=' + end.slice(0, 4)" label="Buong taon PDF" />
+          </div>
+          <div class="card filters">
+            <input #course class="ui-input" placeholder="Course code (blangko = lahat)" (input)="0" />
+            <input #yr class="ui-input" type="number" min="0" max="6" placeholder="Year level" (input)="0" />
+            <input #batch class="ui-input" type="number" min="1" value="1" title="Batch" (input)="0" />
+            <app-pdf [path]="'assessments?course=' + course.value + '&year_level=' + (yr.value || 0) + '&batch=' + (batch.value || 1)" label="Lahat ng assessment (300 bawat batch)" />
+            <app-pdf [path]="'receipts?start=' + start + '&end=' + end + '&batch=' + (batch.value || 1)" label="Lahat ng resibo (500 bawat batch)" />
+          </div>
+          <div class="stat t-green"><p class="cap">Nakolekta ({{ d.total.n }} bayad)</p><p class="val big">{{ peso(d.total.amount) }}</p></div>
+          @for (s of [['Ayon sa paraan ng bayad', d.by_channel], ['Bawat araw', d.by_day], ['Balance bawat course (ngayon)', d.outstanding]]; track s[0]) {
+            <h2>{{ s[0] }}</h2>
+            <div class="tbl-wrap"><table class="tbl"><tbody>
+              @for (r of $any(s[1]); track r.label) {
+                <tr><td>{{ r.label }}</td><td>{{ r.n }}</td><td class="r">{{ peso(r.amount) }}</td></tr>
+              } @empty { <tr><td>Walang record.</td></tr> }
+            </tbody></table></div>
+          }
+        }
+        @case ('fees') {
+          @if (!canEdit()) { <div class="alert blue"><div>Tingin lang. Accounting Staff ang puwedeng magbago.</div></div> }
+          <div class="tbl-wrap"><table class="tbl">
+            <thead><tr><th>Fee</th><th>Uri</th><th>Halaga (₱, o % kung term)</th><th></th></tr></thead>
+            <tbody>
+              @for (f of d; track f.id) {
+                <tr><td>{{ f.name }}</td><td>{{ f.category }}</td>
+                  <td><input #m class="ui-input" type="number" min="0" step="0.01" [value]="f.amount" [disabled]="!canEdit()" (input)="f.amount = +m.value" /></td>
+                  <td>@if (canEdit() && (f.category === 'miscellaneous' || f.category === 'other')) { <button class="btn outline-red sm2" (click)="remove('accounting/fees/' + f.id)">Tanggalin</button> }</td></tr>
+              }
+            </tbody>
+          </table></div>
+          @if (canEdit()) {
+            <button class="btn primary" (click)="saveFees()">I-save ang mga binago</button>
+            <div class="card filters">
+              <input #n class="ui-input" placeholder="Pangalan ng bagong fee" />
+              <input #a class="ui-input" type="number" min="0" placeholder="Halaga" />
+              <button class="btn" (click)="send('POST', 'accounting/fees', { name: n.value, amount: +a.value }, 'Naidagdag ang fee.')">Idagdag</button>
+            </div>
+          }
+        }
+        @case ('notices') {
+          @if (!isStudent) {
+            <div class="card pad form-grid">
+              <label class="field full">Pamagat<input #t class="ui-input" maxlength="150" /></label>
+              <label class="field full">Mensahe<textarea #body class="ui-input" style="height:6rem" maxlength="2000"></textarea></label>
+              <label class="field">Para kanino<select #who class="ui-select"><option value="all">Lahat ng students</option><option value="balance">May balance lang</option></select></label>
+              <button class="btn primary" (click)="send('POST', 'notifications', { title: t.value, message: body.value, audience: who.value }, 'Naipadala.')">Ipadala</button>
+            </div>
+          }
+          @for (x of d; track x.id) {
+            <div class="card pad">
+              <h2>{{ x.title }}</h2>
+              <p class="xs muted">{{ date(x.created_at) }}@if (!isStudent) { | {{ x.audience === 'all' ? 'Lahat' : 'May balance' }} }</p>
+              <p style="white-space:pre-wrap">{{ x.message }}</p>
+              @if (!isStudent) { <button class="btn outline-red sm2" (click)="remove('notifications/' + x.id)">Tanggalin</button> }
+            </div>
+          } @empty { <div class="card empty">Wala pang notification.</div> }
+        }
+      }
+    }
+  </div>
+</app-shell>

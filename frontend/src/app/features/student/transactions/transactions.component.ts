@@ -1,3 +1,4 @@
+import { PdfButton } from '../../../shared/components/pdf-button.component';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, computed, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
@@ -13,7 +14,7 @@ const KIND: Record<string, string> = { payment: 'Payment', charge: 'Charge', ref
 /** Transaction History — katumbas ng Transactions/Index.vue + Show.vue ng lumang system. */
 @Component({
   selector: 'app-student-transactions',
-  imports: [AppShell, Icon, RouterLink],
+  imports: [AppShell, Icon, RouterLink, PdfButton],
   templateUrl: './transactions.component.html',
   styleUrls: ['../../../shared/styles/dash.scss', '../../../shared/styles/student.scss', './transactions.component.scss'],
 })

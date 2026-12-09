@@ -63,6 +63,15 @@ export class RegistrationReview {
     });
   }
 
+  revise(r: { id: number }): void {
+    const notes = prompt('Ano ang kailangang ayusin ng student? (makikita niya ito)')?.trim();
+    if (!notes) return;
+    this.api.requestRevision(r.id, notes).subscribe({
+      next: () => this.router.navigate(['/registrations']),
+      error: (e) => alert(this.message(e)),
+    });
+  }
+
   closeReject(): void {
     this.showReject.set(false);
     this.rejectError.set('');
