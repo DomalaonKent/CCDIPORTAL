@@ -44,7 +44,7 @@
               </li>
             }
           </ul>
-        } @else { <p class="none">No assessment yet. Create one below to bill this student.</p> }
+        } @else { <p class="none">Create one from the Assessments page to bill this student.</p> }
       </section>
 
       @if (me()?.can_pay && x.student.balance > 0) {
@@ -69,43 +69,13 @@
         </section>
       }
 
-      @if (me()?.can_assess && x.student.balance <= 0) {
-        <section class="k-box pane" aria-labelledby="as-h">
-          <h2 id="as-h" class="k-h2">Create an assessment</h2>
-          <div class="grid">
-            <div class="k-field"><label for="a-sy">School year</label><input id="a-sy" class="k-input" [value]="sy()" (input)="sy.set(v($event)); preview.set(null)" /></div>
-            <div class="k-field"><label for="a-sem">Semester</label>
-              <select id="a-sem" class="k-select" [value]="sem()" (change)="sem.set(v($event)); preview.set(null)"><option value="1">1st semester</option><option value="2">2nd semester</option><option value="3">Summer</option></select></div>
-            <div class="k-field"><label for="a-yl">Year level</label><input id="a-yl" class="k-input" type="number" min="1" max="6" [value]="year()" (input)="year.set(v($event)); preview.set(null)" /></div>
+            @if (me()?.can_assess && x.student.balance <= 0) {
+        <section class="k-box pane as-link" aria-labelledby="as-h">
+          <div>
+            <h2 id="as-h" class="k-h2">Bill this student</h2>
+            <p class="k-hint">Assessments are created from the Assessments page.</p>
           </div>
-          <div class="fill">
-            <button type="button" class="k-btn" (click)="fillFromCurriculum()"><app-icon name="layers" [size]="16" /> Fill units from the curriculum</button>
-            <span class="k-hint" role="status">{{ fillNote() || 'Uses the subjects set up in Subjects for this course, year level and semester.' }}</span>
-          </div>
-          <div class="grid">
-            <div class="k-field"><label for="a-lec">Lecture units</label><input id="a-lec" class="k-input" type="number" min="0" step="0.5" [value]="lec()" (input)="lec.set(v($event)); preview.set(null)" /><span class="k-hint">Do not include NSTP.</span></div>
-            <div class="k-field"><label for="a-lab">Subjects with a laboratory</label><input id="a-lab" class="k-input" type="number" min="0" [value]="lab()" (input)="lab.set(v($event)); preview.set(null)" /></div>
-            <div class="k-field"><label for="a-ns">NSTP units</label><input id="a-ns" class="k-input" type="number" min="0" step="0.5" [value]="nstp()" (input)="nstp.set(v($event)); preview.set(null)" /></div>
-            <div class="k-field"><label for="a-d">Discount (%)</label><input id="a-d" class="k-input" type="number" min="0" max="100" [value]="disc()" (input)="disc.set(v($event)); preview.set(null)" /></div>
-            <div class="k-field"><label for="a-dn">Discount name</label><input id="a-dn" class="k-input" [value]="discName()" (input)="discName.set(v($event))" placeholder="e.g. Academic scholar" /></div>
-          </div>
-          <div><button type="button" class="k-btn" [disabled]="busy()" (click)="assess(false)">Calculate first</button></div>
-
-          @if (preview(); as p) {
-            <div class="calc" role="status">
-              <dl>
-                <div><dt>Tuition</dt><dd>{{ peso(p.tuition) }}</dd></div>
-                <div><dt>Laboratory</dt><dd>{{ peso(p.lab) }}</dd></div>
-                <div><dt>Miscellaneous</dt><dd>{{ peso(p.misc) }}</dd></div>
-                <div><dt>Discount</dt><dd>- {{ peso(p.discount) }}</dd></div>
-                <div class="tot"><dt>Total</dt><dd>{{ peso(p.total) }}</dd></div>
-              </dl>
-              <ul class="split">
-                @for (t of p.terms; track t.term_name) { <li><span>{{ t.term_name }}</span><b>{{ peso(t.amount) }}</b></li> }
-              </ul>
-              <button type="button" class="k-btn k-btn--primary" [disabled]="busy()" (click)="assess(true)">Save to the ledger</button>
-            </div>
-          }
+          <a class="k-btn k-btn--primary" routerLink="/accounting/assessments/new" [queryParams]="{ student: x.student.id }"><app-icon name="plus" [size]="16" /> New assessment</a>
         </section>
       }
 
@@ -129,8 +99,8 @@
       <!-- ============ LIST ============ -->
       <div class="k-head">
         <div>
-          <h1>Student Fee Management</h1>
-          <p class="k-sub">Find a student to see their balance, record a payment or create an assessment.</p>
+          <h1>Student Accounts</h1>
+          <p class="k-sub">Find a student to see their balance and ledger, or record a payment.</p>
         </div>
         <div class="dl">
           <a class="k-btn" routerLink="/accounting/transactions"><app-icon name="receipt" [size]="16" /> All transactions</a>

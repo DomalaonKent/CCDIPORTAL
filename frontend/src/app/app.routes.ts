@@ -77,6 +77,16 @@ export const routes: Routes = [
     canActivate: [authGuard, roleGuard('accounting', 'administrator')],
     loadComponent: () => import('./features/accounting/reports/reports.component').then((m) => m.FinancialReports),
   },
+    {
+    path: 'accounting/assessments',
+    canActivate: [authGuard, roleGuard('accounting', 'administrator')],
+    loadComponent: () => import('./features/accounting/assessments/assessments.component').then((m) => m.Assessments),
+  },
+  {
+    path: 'accounting/assessments/new',
+    canActivate: [authGuard, roleGuard('accounting', 'administrator')],
+    loadComponent: () => import('./features/accounting/assessments/new-assessment.component').then((m) => m.NewAssessment),
+  },
   {
     path: 'accounting/subjects',
     canActivate: [authGuard, roleGuard('accounting', 'administrator')],

@@ -38,7 +38,7 @@ class Due(BaseModel):
 def set_due(b: Due, db: Session = Depends(get_db), _: User = Depends(assessor)):
     term = db.execute(text("SELECT id FROM academic_terms WHERE is_current")).scalar()
     if not term:
-        raise HTTPException(409, "Walang current semester.")
+        raise HTTPException(409, "There is no current semester set.")
     p = {"t": term, "n": b.term_name, "d": b.due_date}
     db.execute(text("""INSERT INTO term_due_dates VALUES (:t, :n, :d)
         ON CONFLICT (term_id, term_name) DO UPDATE SET due_date = :d"""), p)
@@ -55,10 +55,10 @@ def cancel_assessment(sid: int, db: Session = Depends(get_db), _: User = Depends
     aid = db.execute(text("SELECT id FROM student_assessments WHERE student_id=:i AND status='active' ORDER BY created_at DESC LIMIT 1"),
                      {"i": sid}).scalar()
     if not aid:
-        raise HTTPException(404, "Walang active na assessment.")
+        raise HTTPException(404, "This student has no active assessment.")
     if db.execute(text("""SELECT 1 FROM transactions WHERE assessment_id=:a AND kind='payment'
             AND status IN ('paid','awaiting_proof','awaiting_approval')"""), {"a": aid}).first():
-        raise HTTPException(409, "May bayad o pending payment na, kaya hindi na puwedeng i-cancel.")
+        raise HTTPException(409, "A payment or pending payment already exists, so this assessment can no longer be cancelled.")
     db.execute(text("UPDATE student_assessments SET status='cancelled' WHERE id=:a"), {"a": aid})
     db.execute(text("UPDATE transactions SET status='cancelled' WHERE assessment_id=:a AND kind='charge'"), {"a": aid})
     db.execute(text("UPDATE accounts SET balance=0 WHERE student_id=:i"), {"i": sid})
@@ -92,7 +92,7 @@ def profile(sid: int, db: Session = Depends(get_db), _: User = Depends(staff)):
 def _email_free(db: Session, email: str, sid: int = 0):
     if db.execute(text("""SELECT 1 FROM users u WHERE u.email=:e AND NOT EXISTS
             (SELECT 1 FROM students s WHERE s.user_id=u.id AND s.id=:i)"""), {"e": email, "i": sid}).first():
-        raise HTTPException(409, "May account na ang email na ito.")
+        raise HTTPException(409, "An account with this email already exists.")
 
 
 @router.post("/students", status_code=201)

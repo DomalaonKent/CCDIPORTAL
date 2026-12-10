@@ -1,0 +1,57 @@
+<app-shell>
+  <div class="k-page">
+    <div class="k-head">
+      <div>
+        <h1>Assessments</h1>
+        <p class="k-sub">Every student assessment in one place. Creating one bills the student and updates their portal right away.</p>
+      </div>
+      @if (canAssess()) {
+        <a class="k-btn k-btn--primary" routerLink="/accounting/assessments/new"><app-icon name="plus" [size]="16" /> New Assessment</a>
+      }
+    </div>
+
+    <div class="toolbar">
+      <div class="k-seg" role="group" aria-label="Filter by status">
+        <button type="button" [attr.aria-pressed]="state() === ''" (click)="filter('')">All</button>
+        <button type="button" [attr.aria-pressed]="state() === 'active'" (click)="filter('active')">Active</button>
+        <button type="button" [attr.aria-pressed]="state() === 'completed'" (click)="filter('completed')">Completed</button>
+        <button type="button" [attr.aria-pressed]="state() === 'cancelled'" (click)="filter('cancelled')">Cancelled</button>
+      </div>
+      <div class="k-search grow">
+        <app-icon name="search" [size]="18" />
+        <input class="k-input" type="search" placeholder="Search by student name, student number or assessment number" aria-label="Search assessments" [value]="q()" (input)="typing(v($event))" />
+      </div>
+    </div>
+
+    @if (error()) {
+      <div class="k-empty" role="alert"><b>Can’t load assessments</b>{{ error() }}</div>
+    } @else if (data(); as d) {
+      <p class="k-sub">{{ d.total }} assessment(s)</p>
+      @if (d.items.length) {
+        <ul class="k-rows">
+          @for (r of d.items; track r.id) {
+            <li class="k-row people" [style.--tone]="r.status === 'active' ? '#16a34a' : '#9aa6bd'">
+              <div class="pn">
+                <h3>{{ r.student }}</h3>
+                <p>{{ r.student_number }}, {{ r.course }} year {{ r.year_level }}, SY {{ r.school_year }} {{ sem(r.semester) }}</p>
+                <p class="mono">{{ r.number }}, created {{ date(r.created_at) }}@if (r.discount_name) { , {{ r.discount_name }} (-{{ peso(r.discount_amount) }}) }</p>
+              </div>
+              <b class="amt">{{ peso(r.total) }}</b>
+              <span class="k-chip" [class]="status(r.status)[1]">{{ status(r.status)[0] }}</span>
+              <a class="k-btn k-btn--sm" [routerLink]="['/accounting/students', r.student_id]" [attr.aria-label]="'Open account of ' + r.student">View account</a>
+            </li>
+          }
+        </ul>
+        <div class="pager">
+          <span>Page {{ d.page }} of {{ d.pages }}</span>
+          <div>
+            <button type="button" class="k-btn k-btn--sm" [disabled]="d.page <= 1" (click)="load(d.page - 1)">Previous</button>
+            <button type="button" class="k-btn k-btn--sm" [disabled]="d.page >= d.pages" (click)="load(d.page + 1)">Next</button>
+          </div>
+        </div>
+      } @else {
+        <div class="k-empty"><b>No assessments found</b>Try another search, or create the first one with “New Assessment”.</div>
+      }
+    } @else { <div class="k-empty">Loading assessments…</div> }
+  </div>
+</app-shell>

@@ -69,7 +69,7 @@ def save_fees(items: list[Fee], db: Session = Depends(get_db), _: User = Depends
     pcts = db.execute(text("SELECT amount FROM fee_settings WHERE category = 'term' AND is_active ORDER BY sort_order, id")).scalars().all()
     if sum(pcts[1:]) != 100:  # ang una (Upon Registration) ay misc fees, hindi percentage
         db.rollback()
-        raise HTTPException(409, f"Dapat 100% ang total ng Prelim hanggang Final. Ngayon: {sum(pcts[1:])}%.")
+        raise HTTPException(409, f"Prelim to Final must add up to 100%. Currently: {sum(pcts[1:])}%.")
     db.commit()
     return {"ok": True}
 

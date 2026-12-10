@@ -6,7 +6,8 @@ import { AuthService } from '../../../core/auth.service';
 import { Icon, IconName } from '../icon/icon.component';
 
 interface SubPage { path: string; label: string }
-interface NavItem { label: string; icon: IconName; link?: string; exact?: boolean; sub?: SubPage[] }
+interface NavChild { label: string; link: string }
+interface NavItem { label: string; icon: IconName; link?: string; exact?: boolean; sub?: SubPage[]; children?: NavChild[] }
 
 /** Sidebar (dark navy) + rounded content panel para sa admin / accounting / student. */
 @Component({
@@ -47,18 +48,24 @@ export class AppShell {
           { label: 'Student Archive', icon: 'layers' },
           { label: 'Financial Reports', icon: 'bar-chart', link: '/accounting/reports' },
         ];
-      case 'accounting':
+            case 'accounting':
         return [
           { label: 'Accounting Dashboard', icon: 'layout-dashboard', link: '/accounting', exact: true },
-          { label: 'Student Fee Management', icon: 'receipt', link: '/accounting/students',
+          { label: 'Student Accounts', icon: 'receipt', link: '/accounting/students',
             sub: [{ path: '/accounting/transactions', label: 'Transactions' }, { path: '/accounting/due-dates', label: 'Due Dates' }] },
+          { label: 'Assessments', icon: 'clipboard-check', link: '/accounting/assessments',
+            sub: [{ path: '/accounting/assessments/new', label: 'New Assessment' }] },
+          { label: 'Approvals', icon: 'credit-card', children: [
+            { label: 'Payments', link: '/accounting/payments' },
+            { label: 'Registrations', link: '/registrations' },
+          ] },
           { label: 'Financial Reports', icon: 'bar-chart', link: '/accounting/reports' },
-          { label: 'Fee Settings', icon: 'sliders', link: '/accounting/fees' },
-          { label: 'Curriculum Presets', icon: 'layers', link: '/accounting/curriculum-presets' },
-          { label: 'Subjects', icon: 'book-open', link: '/accounting/subjects' },
-          { label: 'Payment Approvals', icon: 'credit-card', link: '/accounting/payments' },
-          { label: 'Registration Approvals', icon: 'clipboard-check', link: '/registrations' },
           { label: 'Notifications', icon: 'bell', link: '/accounting/notifications' },
+          { label: 'Setup', icon: 'sliders', children: [
+            { label: 'Fee Settings', link: '/accounting/fees' },
+            { label: 'Curriculum Presets', link: '/accounting/curriculum-presets' },
+            { label: 'Subjects', link: '/accounting/subjects' },
+          ] },
         ];
       default:
         return [
@@ -74,18 +81,25 @@ export class AppShell {
   private matches(path: string, link: string, exact?: boolean): boolean {
     return exact ? path === link : path === link || path.startsWith(link + '/');
   }
-  isOn = (n: NavItem): boolean => {
+    isOn = (n: NavItem): boolean => {
     const u = this.url();
+    if (n.children) return n.children.some((c) => this.matches(u, c.link));
     return !!n.link && (this.matches(u, n.link, n.exact) || !!n.sub?.some((s) => this.matches(u, s.path)));
   };
+  isChildOn = (c: NavChild): boolean => this.matches(this.url(), c.link);
+
+  /** Dropdown groups (Approvals, Setup): open while one of their pages is active, or when toggled by the user. */
+  private opened = signal<Record<string, boolean>>({});
+  isOpen = (n: NavItem): boolean => this.opened()[n.label] ?? this.isOn(n);
+  toggleGroup(n: NavItem): void { this.opened.update((o) => ({ ...o, [n.label]: !this.isOpen(n) })); }
 
   /** Dashboard > Page > (Sub page) */
   crumbs = computed(() => {
     const u = this.url();
     const item = this.nav().find((n) => this.isOn(n));
     if (!item) return [];
-    const sub = item.sub?.find((s) => this.matches(u, s.path));
-    return ['Dashboard', item.label, ...(sub ? [sub.label] : [])].filter((c, i, a) => !(i === 1 && c === a[0]));
+    const sub = item.sub?.find((s) => this.matches(u, s.path))?.label ?? item.children?.find((c) => this.matches(u, c.link))?.label;
+    return ['Dashboard', item.label, ...(sub ? [sub] : [])].filter((c, i, a) => !(i === 1 && c === a[0]));
   });
 
   toggle(): void { this.closed.update((v) => !v); }

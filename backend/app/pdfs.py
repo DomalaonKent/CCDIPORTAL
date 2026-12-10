@@ -34,7 +34,7 @@ def head(title: str, sub: str = ""):
 
 
 def table(header, rows, widths=None):
-    t = LongTable([header] + (rows or [["Walang record"] + [""] * (len(header) - 1)]), colWidths=widths, repeatRows=1, hAlign="LEFT")
+    t = LongTable([header] + (rows or [["No records"] + [""] * (len(header) - 1)]), colWidths=widths, repeatRows=1, hAlign="LEFT")
     t.setStyle(TableStyle([("GRID", (0, 0), (-1, -1), .4, colors.grey), ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#dbeafe")),
                            ("FONTNAME", (0, 0), (-1, 0), "Helvetica-Bold"), ("FONTSIZE", (0, 0), (-1, -1), 8)]))
     return t
@@ -83,7 +83,7 @@ def assessment(sid: int, db: Session = Depends(get_db), user: User = Depends(get
     s = student(db, user, sid)
     a = q(db, "SELECT * FROM student_assessments WHERE student_id=:i AND status='active' ORDER BY created_at DESC LIMIT 1", i=s["id"])
     if not a:
-        raise HTTPException(404, "Wala pang assessment.")
+        raise HTTPException(404, "No assessment yet.")
     return send(assessment_story(db, a[0], s), f"assessment_{s['student_number']}")
 
 
@@ -147,7 +147,7 @@ def students(balance_only: bool = False, search: str = Query("", alias="q"), db:
 
 def pages(stories, name):
     if not stories:
-        raise HTTPException(404, "Walang record sa napili mo (o lampas na sa huling batch).")
+        raise HTTPException(404, "No records found for your selection (or past the last batch).")
     out = []
     for s in stories:
         out += s + [PageBreak()]

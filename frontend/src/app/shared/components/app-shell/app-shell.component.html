@@ -6,9 +6,22 @@
     </a>
 
     <p class="menu-label" id="menu-label">Menu</p>
-    <nav aria-labelledby="menu-label">
+        <nav aria-labelledby="menu-label">
       @for (n of nav(); track n.label) {
-        @if (n.link) {
+        @if (n.children) {
+          <button type="button" class="grp" [class.on]="isOn(n)" [attr.aria-expanded]="isOpen(n)" (click)="toggleGroup(n)">
+            <app-icon [name]="n.icon" [size]="18" />
+            <span>{{ n.label }}</span>
+            <app-icon class="car" name="chevron-right" [size]="14" />
+          </button>
+          @if (isOpen(n)) {
+            <div class="sublist">
+              @for (c of n.children; track c.label) {
+                <a [routerLink]="c.link" [class.on]="isChildOn(c)" [attr.aria-current]="isChildOn(c) ? 'page' : null" (click)="picked()"><span>{{ c.label }}</span></a>
+              }
+            </div>
+          }
+        } @else if (n.link) {
           <a [routerLink]="n.link" [class.on]="isOn(n)" [attr.aria-current]="isOn(n) ? 'page' : null" (click)="picked()">
             <app-icon [name]="n.icon" [size]="18" />
             <span>{{ n.label }}</span>
