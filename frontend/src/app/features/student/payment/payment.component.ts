@@ -3,6 +3,7 @@ import { Component, computed, inject, signal } from '@angular/core';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { AppShell } from '../../../shared/components/app-shell/app-shell.component';
 import { Icon } from '../../../shared/components/icon/icon.component';
+import { ProofPicker } from '../../../shared/components/proof-picker/proof-picker.component';
 import { parseApiErrors } from '../../../core/api-errors';
 import { formatDate, peso } from '../../../core/format';
 import { AccountData, PaymentMethod, Tx } from '../../../shared/models/payment.model';
@@ -13,13 +14,12 @@ interface PreviewLine {
   carried_to_term: string | null; remaining: number;
 }
 
-const MAX_BYTES = 5 * 1024 * 1024;
 const cents = (n: number | string) => Math.round(Number(n) * 100);
 
 /** Make Payment — katumbas ng Payment/Create.vue + ProofUpload.vue ng lumang system. */
 @Component({
   selector: 'app-student-payment',
-  imports: [AppShell, Icon, RouterLink],
+  imports: [AppShell, Icon, RouterLink, ProofPicker],
   templateUrl: './payment.component.html',
   styleUrls: ['../../../shared/styles/dash.scss', '../../../shared/styles/student.scss', './payment.component.scss'],
 })
@@ -108,6 +108,7 @@ export class StudentPayment {
     if (cents(this.amountNum()) > this.effective()) return `Amount exceeds your payable balance of ${peso(this.effective() / 100)}.`;
     if (!this.reference().trim()) return 'Please enter your payment reference number.';
     if (this.fileError()) return this.fileError();
+    if (!this.file()) return 'Please upload or take a photo of your proof of payment.';
     return null;
   });
 
@@ -136,14 +137,6 @@ export class StudentPayment {
     this.amount.set(t ? (Math.min(cents(t.balance), this.effective()) / 100).toFixed(2) : '');
   }
 
-  pickFile(e: Event): void {
-    const f = (e.target as HTMLInputElement).files?.[0] ?? null;
-    this.fileError.set('');
-    if (f && f.size > MAX_BYTES) { this.fileError.set('The file may not be greater than 5MB.'); this.file.set(null); return; }
-    if (f && !/\.(jpe?g|png|pdf)$/i.test(f.name)) { this.fileError.set('The proof must be a JPG, PNG or PDF.'); this.file.set(null); return; }
-    this.file.set(f);
-  }
-
   submit(): void {
     this.touched.set(true);
     if (this.clientError() || this.submitting()) return;
@@ -170,12 +163,7 @@ export class StudentPayment {
     });
   }
 
-  uploadFor(p: Tx, e: Event): void {
-    const input = e.target as HTMLInputElement;
-    const f = input.files?.[0];
-    input.value = '';
-    if (!f) return;
-    if (f.size > MAX_BYTES) { this.rowError.set('The file may not be greater than 5MB.'); return; }
+  uploadFor(p: Tx, f: File): void {
     this.rowError.set(''); this.busyId.set(p.id);
     this.api.uploadProof(p.id, f).subscribe({
       next: () => { this.busyId.set(null); this.reload(); },

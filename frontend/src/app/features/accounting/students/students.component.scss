@@ -57,3 +57,5 @@
 @media (max-width: 700px) { .people { flex-direction: row; flex-wrap: wrap; } }
 .pager { display: flex; justify-content: space-between; align-items: center; font-size: .9375rem; color: #44516b; }
 .pager div { display: flex; gap: .5rem; }
+.filters { display: flex; flex-wrap: wrap; gap: .75rem; align-items: center; }
+.filters .k-select { width: auto; flex: 1 1 12rem; max-width: 20rem; }

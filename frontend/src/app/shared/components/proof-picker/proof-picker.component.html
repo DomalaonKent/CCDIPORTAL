@@ -1,0 +1,37 @@
+<div class="pp" [class.compact]="compact()">
+  <div class="btns">
+    <button type="button" class="pb" [disabled]="busy()" (click)="chooseFile()"><app-icon name="upload" [size]="16" /> Upload file</button>
+    <button type="button" class="pb" [disabled]="busy()" (click)="openCamera()"><app-icon name="camera" [size]="16" /> Take photo</button>
+  </div>
+  <input #fileInput type="file" accept=".jpg,.jpeg,.png,.pdf,image/jpeg,image/png,application/pdf" hidden (change)="onInput($event)" />
+  <input #snapInput type="file" accept="image/*" capture="environment" hidden (change)="onInput($event)" />
+
+  @if (showPreview() && file(); as f) {
+    <div class="prev">
+      @if (previewUrl(); as u) { <img [src]="u" alt="Preview of your proof of payment" /> }
+      @else { <span class="pdf"><app-icon name="image" [size]="22" /> PDF</span> }
+      <div class="meta">
+        <b>{{ f.name }}</b>
+        <small>{{ (f.size / 1024).toFixed(0) }} KB</small>
+        <button type="button" class="rm" (click)="remove()"><app-icon name="x" [size]="13" /> Remove</button>
+      </div>
+    </div>
+  } @else if (showPreview()) {
+    <p class="hint">JPG, PNG or PDF, max 5MB. Take a clear photo or screenshot of your receipt.</p>
+  }
+  @if (error()) { <p class="err" role="alert">{{ error() }}</p> }
+</div>
+
+@if (cameraOpen()) {
+  <div class="backdrop" role="dialog" aria-modal="true" aria-label="Take a photo of your proof of payment">
+    <div class="cam">
+      @if (cameraLoading()) { <p class="load"><app-icon name="loader" [size]="20" /> Opening camera…</p> }
+      <video #video playsinline muted [hidden]="cameraLoading()"></video>
+      @if (cameraMsg()) { <p class="err">{{ cameraMsg() }}</p> }
+      <div class="cbtns">
+        <button type="button" class="pb dark" (click)="closeCamera()">Cancel</button>
+        <button type="button" class="pb snap" [disabled]="cameraLoading()" (click)="snap()"><app-icon name="camera" [size]="16" /> Capture</button>
+      </div>
+    </div>
+  </div>
+}

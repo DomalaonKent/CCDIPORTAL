@@ -43,18 +43,48 @@ def me(user: User = Depends(staff)):
     return {"position": p, "can_assess": p == "Accounting Staff", "can_pay": p == "Cashier"}
 
 
+PAY = """(
+   (CAST(:pay AS text) = 'paid' AND a.balance <= 0)
+   OR (CAST(:pay AS text) = 'balance' AND a.balance > 0)
+   OR (CAST(:pay AS text) = 'overdue' AND EXISTS (SELECT 1 FROM student_payment_terms pt JOIN student_assessments sa ON sa.id = pt.assessment_id
+         WHERE sa.student_id = s.id AND sa.status = 'active' AND pt.balance > 0 AND pt.due_date < current_date))
+   OR (CAST(:pay AS text) = 'approval' AND EXISTS (SELECT 1 FROM transactions t WHERE t.student_id = s.id
+         AND t.kind = 'payment' AND t.status = 'awaiting_approval')))"""
+PAY_STATES = {"paid", "balance", "overdue", "approval"}
 LIST = """FROM students s JOIN accounts a ON a.student_id = s.id LEFT JOIN courses c ON c.id = s.course_id
  WHERE s.deleted_at IS NULL AND (NOT :bal OR a.balance > 0)
- AND (:q = '%%' OR s.student_number ILIKE :q OR (s.last_name || ' ' || s.first_name) ILIKE :q
-      OR (s.first_name || ' ' || s.last_name) ILIKE :q)"""
+ AND (CAST(:cid AS bigint) IS NULL OR s.course_id = CAST(:cid AS bigint))
+ AND (CAST(:yr AS int) IS NULL OR s.year_level = CAST(:yr AS int))
+ AND (CAST(:st AS text) IS NULL OR s.status::text = CAST(:st AS text))
+ AND (CAST(:pay AS text) IS NULL OR {PAY}) AND (:q = '%%' OR s.student_number ILIKE :q OR (s.last_name || ' ' || s.first_name) ILIKE :q
+      OR (s.first_name || ' ' || s.last_name) ILIKE :q)""".replace("{PAY}", PAY)
 COLS = """SELECT s.id, s.student_number, s.last_name || ', ' || s.first_name AS name,
- coalesce(c.code,'-') AS course, s.year_level, a.balance"""
+ coalesce(c.code,'-') AS course, s.year_level, s.status::text AS status, a.balance"""
+STUDENT_STATUS = {"active", "graduated", "dropped", "suspended", "inactive"}
+
+
+def _filters(q: str, balance_only: bool, course_id: int | None, year_level: int | None, status: str | None, pay: str | None = None) -> dict:
+    if status and status not in STUDENT_STATUS:
+        raise HTTPException(422, "Invalid status.")
+    if year_level is not None and not 1 <= year_level <= 6:
+        raise HTTPException(422, "Invalid year level.")
+    if pay and pay not in PAY_STATES:
+        raise HTTPException(422, "Invalid payment status.")
+    return {"q": f"%{q.strip()}%", "bal": balance_only, "cid": course_id, "yr": year_level, "st": status or None, "pay": pay or None}
+
+
+@router.get("/students/filters")
+def student_filters(db: Session = Depends(get_db), _: User = Depends(staff)):
+    """Laman ng mga dropdown sa Student Accounts (course, year level, status)."""
+    courses = db.execute(text("SELECT id, code, name FROM courses WHERE is_active ORDER BY name")).mappings().all()
+    return {"courses": [dict(c) for c in courses], "year_levels": [1, 2, 3, 4], "statuses": sorted(STUDENT_STATUS)}
 
 
 @router.get("/students")
-def students(q: str = "", balance_only: bool = False, page: int = Query(1, ge=1),
+def students(q: str = "", balance_only: bool = False, course_id: int | None = None, year_level: int | None = None,
+             status: str | None = None, pay: str | None = None, page: int = Query(1, ge=1),
              db: Session = Depends(get_db), _: User = Depends(staff)):
-    p = {"q": f"%{q.strip()}%", "bal": balance_only, "off": (page - 1) * 20}
+    p = {**_filters(q, balance_only, course_id, year_level, status, pay), "off": (page - 1) * 20}
     t = db.execute(text(f"SELECT count(*) AS n, coalesce(sum(a.balance),0) AS total {LIST}"), p).mappings().one()
     order = "a.balance DESC, s.id" if balance_only else "s.last_name, s.first_name, s.id"
     rows = db.execute(text(f"{COLS} {LIST} ORDER BY {order} LIMIT 20 OFFSET :off"), p).mappings().all()
@@ -63,14 +93,15 @@ def students(q: str = "", balance_only: bool = False, page: int = Query(1, ge=1)
 
 
 @router.get("/students.csv")
-def students_csv(q: str = "", balance_only: bool = False, db: Session = Depends(get_db), _: User = Depends(staff)):
+def students_csv(q: str = "", balance_only: bool = False, course_id: int | None = None, year_level: int | None = None,
+                 status: str | None = None, pay: str | None = None, db: Session = Depends(get_db), _: User = Depends(staff)):
     out = io.StringIO()
     w = csv.writer(out)
-    w.writerow(["Student No.", "Name", "Course", "Year", "Balance"])
+    w.writerow(["Student No.", "Name", "Course", "Year", "Status", "Balance"])
     safe = lambda v: "'" + v if isinstance(v, str) and v[:1] in "=+-@" and len(v) > 1 else v  # iwas Excel formula
     for r in db.execute(text(f"{COLS} {LIST} ORDER BY s.last_name, s.first_name"),
-                        {"q": f"%{q.strip()}%", "bal": balance_only}).mappings():
-        w.writerow([safe(r[k]) for k in ("student_number", "name", "course", "year_level", "balance")])
+                        _filters(q, balance_only, course_id, year_level, status, pay)).mappings():
+        w.writerow([safe(r[k]) for k in ("student_number", "name", "course", "year_level", "status", "balance")])
     return Response("\ufeff" + out.getvalue(), media_type="text/csv")
 
 

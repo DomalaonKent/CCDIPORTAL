@@ -515,7 +515,7 @@ def list_payments(
     counts = {r["status"]: r["n"] for r in db.execute(
         text("SELECT status::text AS status, count(*) AS n FROM transactions WHERE kind = 'payment' GROUP BY 1")).mappings().all()}
     return {
-        "items": [{**_tx_out(r), "student_number": r["student_number"], "student_name": r["student_name"], "course": r["course"]} for r in rows],
+        "items": [{**_tx_out(r, detail=True), "student_number": r["student_number"], "student_name": r["student_name"], "course": r["course"]} for r in rows],
         "total": total, "page": page, "pages": max(1, -(-total // page_size)), "counts": counts,
     }
 
@@ -552,6 +552,8 @@ def cashier(db: Session = Depends(get_db), user: User = Depends(verifiers)) -> U
 def approve_payment(tx_id: int, db: Session = Depends(get_db), user: User = Depends(cashier)):
     tx = _lock_open_payment(db, tx_id)
     meta = tx["meta"] or {}
+    if not meta.get("proof_path"):  # bawal i-approve kapag walang proof of payment
+        raise HTTPException(status.HTTP_409_CONFLICT, "This payment has no proof of payment, so it cannot be approved.")
     terms = _terms(db, tx["assessment_id"], lock=True)
     try:
         bal, st, remarks, carry_from, carry_amt, ledger = _allocate(terms, meta.get("selected_term_id"), _cents(tx["amount"]))

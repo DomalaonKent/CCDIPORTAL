@@ -105,6 +105,13 @@ a { color: inherit; }
 .k-chip--warn { background: var(--warn-soft); color: var(--warn); }
 .k-chip--bad { background: var(--bad-soft); color: var(--bad); }
 .k-chip--info { background: var(--brand-soft); color: var(--brand); }
+/* solid-fill status (para agad makilala ng accounting; puting text sa madilim na kulay = pasado sa AA contrast) */
+.k-status { display: inline-flex; align-items: center; gap: .375rem; padding: .25rem .75rem; border-radius: 9999px; font-size: .8125rem; font-weight: 700; line-height: 1.2; white-space: nowrap; background: #475569; color: #fff; }
+.k-status.s-active, .k-status.s-paid { background: #15803d; }
+.k-status.s-graduated { background: #1d4ed8; }
+.k-status.s-inactive { background: #475569; }
+.k-status.s-dropped, .k-status.s-owes { background: #b91c1c; }
+.k-status.s-suspended { background: #b45309; }
 .k-tag { display: inline-flex; align-items: center; gap: .375rem; padding: .1875rem .625rem; border-radius: .5rem; font-size: .8125rem; background: #f1f4f9; color: #44516b; }
 
 /* segmented tabs with counts */

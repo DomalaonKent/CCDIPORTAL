@@ -10,6 +10,9 @@ import { API_URL } from '../../../core/config';
 import { formatDate, peso } from '../../../core/format';
 import { TERM_STATUS, TX_STATUS } from '../../../shared/models/payment.model';
 
+/** Kulay ng status ng student (solid fill para agad makita ng accounting). */
+const STATUS_LABEL: Record<string, string> = { active: 'Active', graduated: 'Graduated', dropped: 'Dropped', suspended: 'Suspended', inactive: 'Inactive' };
+const YEAR_LABEL: Record<number, string> = { 1: '1st Year', 2: '2nd Year', 3: '3rd Year', 4: '4th Year', 5: '5th Year', 6: '6th Year' };
 const CHIP: Record<string, string> = { 'b-green': 'k-chip--ok', 'b-yellow': 'k-chip--warn', 'b-blue': 'k-chip--info', 'b-red': 'k-chip--bad' };
 const initials = (name: string) => name.split(/[\s,]+/).filter(Boolean).slice(0, 2).map((w) => w[0]).join('').toUpperCase();
 const schoolYear = () => { const d = new Date(); const y = d.getFullYear(); return d.getMonth() >= 5 ? `${y}-${y + 1}` : `${y - 1}-${y}`; };
@@ -32,6 +35,8 @@ export class AccountingStudents {
   readonly initials = initials;
   readonly termStatus = TERM_STATUS;
   readonly txStatus = TX_STATUS;
+  readonly statusLabel = (s: string) => STATUS_LABEL[s] ?? s;
+  readonly yearLabel = (y: number) => YEAR_LABEL[y] ?? String(y);
   readonly chip = (cls?: string) => CHIP[cls ?? ''] ?? '';
 
   me = signal<any>(null);
@@ -43,6 +48,13 @@ export class AccountingStudents {
   busy = signal(false);
   q = signal('');
   balanceOnly = signal(false);
+  courseId = signal('');
+  yearLevel = signal('');
+  studentStatus = signal('');
+  payStatus = signal('');
+  readonly payOptions: [string, string][] = [['paid', 'Paid in full'], ['balance', 'With balance'], ['overdue', 'Overdue'], ['approval', 'For approval']];
+  options = signal<{ courses: { id: number; code: string; name: string }[]; year_levels: number[]; statuses: string[] }>({ courses: [], year_levels: [], statuses: [] });
+  hasFilters = computed(() => !!(this.courseId() || this.yearLevel() || this.studentStatus() || this.payStatus() || this.q().trim()));
   private sid = 0;
   private timer: ReturnType<typeof setTimeout> | undefined;
 
@@ -65,6 +77,7 @@ export class AccountingStudents {
 
   constructor() {
     this.http.get(`${this.base}/me`).subscribe((r) => this.me.set(r));
+    this.http.get<any>(`${this.base}/students/filters`).subscribe({ next: (r) => this.options.set(r), error: () => undefined });
     this.route.paramMap.subscribe((p) => {
       this.sid = Number(p.get('id') ?? 0);
       this.one.set(null); this.preview.set(null); this.msg.set('');
@@ -81,9 +94,28 @@ export class AccountingStudents {
   private fail = (e: any) => { this.busy.set(false); this.ok.set(false); this.msg.set(parseApiErrors(e).general || 'Please check what you entered.'); };
 
   load(page = 1): void {
-    this.http.get(`${this.base}/students`, { params: { q: this.q(), balance_only: this.balanceOnly(), page } })
+    this.http.get(`${this.base}/students`, { params: { ...this.filterParams(), page } })
       .subscribe({ next: (r) => this.list.set(r), error: this.fail });
   }
+  /** Mga filter na ipinapadala sa list, CSV at PDF. Walang laman = hindi isasama. */
+  filterParams(): Record<string, string | boolean> {
+    const p: Record<string, string | boolean> = { q: this.q(), balance_only: this.balanceOnly() };
+    if (this.courseId()) p['course_id'] = this.courseId();
+    if (this.yearLevel()) p['year_level'] = this.yearLevel();
+    if (this.studentStatus()) p['status'] = this.studentStatus();
+    if (this.payStatus()) p['pay'] = this.payStatus();
+    return p;
+  }
+  pdfPath(): string {
+    const p = this.filterParams();
+    return 'students?' + Object.entries(p).map(([k, v]) => `${k === 'q' ? 'q' : k}=${encodeURIComponent(String(v))}`).join('&');
+  }
+  setCourse(v: string): void { this.courseId.set(v); this.load(); }
+  setYear(v: string): void { this.yearLevel.set(v); this.load(); }
+  setPay(v: string): void { this.payStatus.set(v); this.load(); }
+  setStatus(v: string): void { this.studentStatus.set(v); this.load(); }
+  clearFilters(): void { this.courseId.set(''); this.yearLevel.set(''); this.studentStatus.set(''); this.payStatus.set(''); this.q.set(''); this.load(); }
+
   loadOne(): void {
     this.http.get<any>(`${this.base}/students/${this.sid}`).subscribe({
       next: (r) => { this.one.set(r); this.year.set(String(r.student.year_level || 1)); },
@@ -95,7 +127,7 @@ export class AccountingStudents {
   open(id: number): void { this.router.navigate(['/accounting/students', id]); }
 
   download(): void {
-    this.http.get(`${this.base}/students.csv`, { params: { q: this.q(), balance_only: this.balanceOnly() }, responseType: 'blob' })
+    this.http.get(`${this.base}/students.csv`, { params: this.filterParams(), responseType: 'blob' })
       .subscribe({ next: (b) => { const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = 'students.csv'; a.click(); URL.revokeObjectURL(a.href); }, error: this.fail });
   }
 

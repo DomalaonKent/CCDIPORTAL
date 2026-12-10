@@ -59,7 +59,10 @@ export interface TxPage {
   summary: { total_paid: number; pending_amount: number; failed_count: number; count: number };
 }
 
-export interface AccountingPayment extends Tx { student_name: string; student_number: string; course: string | null }
+export interface AccountingPayment extends Tx {
+  student_name: string; student_number: string; course: string | null;
+  notes?: string | null; declared_paid_date?: string | null;
+}
 export interface AccountingPaymentPage {
   items: AccountingPayment[]; total: number; page: number; pages: number; counts: Record<string, number>;
 }

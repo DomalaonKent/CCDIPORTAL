@@ -9,7 +9,8 @@
           <span class="av" aria-hidden="true">{{ initials(x.student.name) }}</span>
           <div>
             <h1>{{ x.student.name }}</h1>
-            <p class="k-sub">{{ x.student.student_number }}, {{ x.student.course }}, year {{ x.student.year_level }}</p>
+            <p class="k-sub">{{ x.student.student_number }}, {{ x.student.course }}, year {{ x.student.year_level }}
+              <span class="k-status" [class]="'k-status s-' + x.student.status">{{ statusLabel(x.student.status) }}</span></p>
           </div>
         </div>
         <div class="dl">
@@ -25,7 +26,7 @@
           <p class="k-label">Balance to pay</p>
           <p class="amount">{{ peso(x.student.balance) }}</p>
         </div>
-        @if (x.student.balance > 0) { <span class="k-chip k-chip--bad">Has a balance</span> } @else { <span class="k-chip k-chip--ok">Paid in full</span> }
+        @if (x.student.balance > 0) { <span class="k-status s-owes">Has a balance</span> } @else { <span class="k-status s-paid">Paid in full</span> }
         @if (me()?.can_assess) { <app-student-form class="edit" [sid]="x.student.id" (saved)="loadOne()" /> }
       </section>
 
@@ -122,13 +123,33 @@
         </div>
       </div>
 
+      <div class="filters" role="group" aria-label="Filter students">
+        <select class="k-select" aria-label="Course" [value]="courseId()" (change)="setCourse(v($event))">
+          <option value="">All Courses</option>
+          @for (c of options().courses; track c.id) { <option [value]="c.id" [selected]="courseId() === '' + c.id">{{ c.name }}</option> }
+        </select>
+        <select class="k-select" aria-label="Year level" [value]="yearLevel()" (change)="setYear(v($event))">
+          <option value="">All Year Levels</option>
+          @for (y of options().year_levels; track y) { <option [value]="y" [selected]="yearLevel() === '' + y">{{ yearLabel(y) }}</option> }
+        </select>
+        <select class="k-select" aria-label="Status" [value]="studentStatus()" (change)="setStatus(v($event))">
+          <option value="">All Statuses</option>
+          @for (st of options().statuses; track st) { <option [value]="st" [selected]="studentStatus() === st">{{ statusLabel(st) }}</option> }
+        </select>
+        <select class="k-select" aria-label="Payment status" [value]="payStatus()" (change)="setPay(v($event))">
+          <option value="">All Payments</option>
+          @for (o of payOptions; track o[0]) { <option [value]="o[0]" [selected]="payStatus() === o[0]">{{ o[1] }}</option> }
+        </select>
+        @if (hasFilters()) { <button type="button" class="k-btn k-btn--sm" (click)="clearFilters()"><app-icon name="x" [size]="14" /> Clear filters</button> }
+      </div>
+
       @if (list(); as l) {
         <div class="summary">
           <span><b>{{ l.total }}</b> student(s)</span>
           <span>Total balance <b class="bad">{{ peso(l.total_balance) }}</b></span>
           <span class="sp"></span>
           <button type="button" class="k-btn k-btn--sm" (click)="download()">Excel (CSV)</button>
-          <app-pdf [path]="'students?balance_only=' + balanceOnly() + '&q=' + encode(q())" label="PDF" />
+          <app-pdf [path]="pdfPath()" label="PDF" />
         </div>
 
         @if (l.items.length) {
@@ -137,7 +158,8 @@
               <li class="k-row people" [style.--tone]="r.balance > 0 ? '#d14343' : '#16a34a'">
                 <span class="av" aria-hidden="true">{{ initials(r.name) }}</span>
                 <div class="pn"><h3>{{ r.name }}</h3><p>{{ r.student_number }}, {{ r.course }} year {{ r.year_level }}</p></div>
-                @if (r.balance > 0) { <span class="k-chip k-chip--bad">Owes {{ peso(r.balance) }}</span> } @else { <span class="k-chip k-chip--ok">Paid in full</span> }
+                <span class="k-status" [class]="'k-status s-' + r.status">{{ statusLabel(r.status) }}</span>
+                @if (r.balance > 0) { <span class="k-status s-owes">Owes {{ peso(r.balance) }}</span> } @else { <span class="k-status s-paid">Paid in full</span> }
                 <button type="button" class="k-btn k-btn--sm" (click)="open(r.id)" [attr.aria-label]="'Open ' + r.name">Open</button>
               </li>
             }
@@ -147,7 +169,7 @@
             <div><button type="button" class="k-btn k-btn--sm" [disabled]="l.page <= 1" (click)="load(l.page - 1)">Previous</button>
               <button type="button" class="k-btn k-btn--sm" [disabled]="l.page >= l.pages" (click)="load(l.page + 1)">Next</button></div>
           </div>
-        } @else { <div class="k-empty"><b>No students found</b>Try another name or number, or switch to “All students”.</div> }
+        } @else { <div class="k-empty"><b>No students found</b>Try another name or number, change the filters, or switch to “All students”.</div> }
       } @else { <div class="k-empty">Loading students…</div> }
     }
   </div>

@@ -6,7 +6,7 @@ export type IconName =
   | 'circle-check' | 'clock' | 'copy' | 'mail' | 'circle-x' | 'triangle-alert'
   | 'layout-dashboard' | 'receipt' | 'bar-chart' | 'sliders' | 'layers' | 'book-open' | 'clipboard-check' | 'bell'
   | 'plus' | 'pencil' | 'trash' | 'search' | 'refresh' | 'panel-left' | 'chevrons-up-down' | 'log-out' | 'calendar'
-  | 'users' | 'x' | 'credit-card' | 'key' | 'send';
+  | 'users' | 'x' | 'credit-card' | 'key' | 'send' | 'camera' | 'image';
 
 /** Lucide icons (kapareho ng ginamit sa lumang system), naka-inline para walang dagdag na package. */
 @Component({

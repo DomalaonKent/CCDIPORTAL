@@ -11,7 +11,7 @@ from reportlab.platypus import LongTable, PageBreak, Paragraph, SimpleDocTemplat
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
-from .accounting import staff
+from .accounting import PAY, staff
 from .db import get_db
 from .deps import get_current_user
 from .models import User
@@ -132,16 +132,22 @@ def yearly(year: int = Query(ge=2000, le=2100), db: Session = Depends(get_db), _
 
 
 @router.get("/students")
-def students(balance_only: bool = False, search: str = Query("", alias="q"), db: Session = Depends(get_db), _: User = Depends(staff)):
-    rows = q(db, f"""SELECT s.student_number, {NAME} AS name, coalesce(c.code,'-') AS course, s.year_level, a.balance
+def students(balance_only: bool = False, search: str = Query("", alias="q"), course_id: int | None = None,
+             year_level: int | None = None, status: str | None = None, pay: str | None = None, db: Session = Depends(get_db), _: User = Depends(staff)):
+    rows = q(db, f"""SELECT s.student_number, {NAME} AS name, coalesce(c.code,'-') AS course, s.year_level, s.status::text AS status, a.balance
         FROM students s JOIN accounts a ON a.student_id=s.id LEFT JOIN courses c ON c.id=s.course_id
         WHERE s.deleted_at IS NULL AND (NOT :bal OR a.balance > 0)
+        AND (CAST(:cid AS bigint) IS NULL OR s.course_id = CAST(:cid AS bigint))
+        AND (CAST(:yr AS int) IS NULL OR s.year_level = CAST(:yr AS int))
+        AND (CAST(:st AS text) IS NULL OR s.status::text = CAST(:st AS text))
+        AND (CAST(:pay AS text) IS NULL OR {PAY})
         AND (:q = '%%' OR s.student_number ILIKE :q OR (s.last_name || ' ' || s.first_name) ILIKE :q
-             OR (s.first_name || ' ' || s.last_name) ILIKE :q) ORDER BY 2""", bal=balance_only, q=f"%{search.strip()}%")
+             OR (s.first_name || ' ' || s.last_name) ILIKE :q) ORDER BY 2""", bal=balance_only, q=f"%{search.strip()}%",
+             cid=course_id, yr=year_level, st=status or None, pay=pay or None)
     title = "Outstanding Balances" if balance_only else "Student List"
     return send(head(title, f"{len(rows)} students | Total balance {money(sum(r['balance'] for r in rows))}") + [
-        table(["Student No.", "Name", "Course", "Year", "Balance"],
-              [[r["student_number"], r["name"][:40], r["course"], r["year_level"], money(r["balance"])] for r in rows])],
+        table(["Student No.", "Name", "Course", "Year", "Status", "Balance"],
+              [[r["student_number"], r["name"][:40], r["course"], r["year_level"], r["status"].title(), money(r["balance"])] for r in rows])],
         title.lower().replace(" ", "_"))
 
 
