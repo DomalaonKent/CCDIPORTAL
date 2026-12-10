@@ -9,7 +9,12 @@ import { formatDate, peso } from '../../../core/format';
 import { CHANNEL } from '../../../shared/models/payment.model';
 
 interface Row { label: string; n: number; amount: number }
-interface Report { total: { amount: number; n: number }; by_channel: Row[]; by_day: Row[]; outstanding: Row[] }
+interface CourseRow { course: string; students: number; payments: number; collected: number; collectible: number; discounts: number }
+interface Collectible { student_number: string; name: string; course: string; balance: number; overdue: number; next_due: string | null }
+interface Report {
+  total: { amount: number; n: number }; by_channel: Row[]; by_day: Row[]; outstanding: Row[];
+  by_course: CourseRow[]; collectibles: { n: number; balance: number; overdue: number; top: Collectible[] }; scholars: Row[];
+}
 
 const iso = (d: Date) => d.toLocaleDateString('en-CA');
 
@@ -46,6 +51,11 @@ export class FinancialReports {
   channels = computed(() => this.bars(this.data()?.by_channel ?? [], (l) => CHANNEL[l] ?? l));
   days = computed(() => this.bars(this.data()?.by_day ?? [], (l) => formatDate(l)));
   courses = computed(() => this.bars(this.data()?.outstanding ?? [], (l) => l));
+  scholarBars = computed(() => this.bars(this.data()?.scholars ?? [], (l) => l));
+  courseTotal = computed(() => (this.data()?.by_course ?? []).reduce(
+    (t, r) => ({ students: t.students + r.students, payments: t.payments + r.payments, collected: t.collected + r.collected,
+      collectible: t.collectible + r.collectible, discounts: t.discounts + r.discounts }),
+    { students: 0, payments: 0, collected: 0, collectible: 0, discounts: 0 }));
 
   private bars(rows: Row[], name: (l: string) => string) {
     const max = Math.max(...rows.map((r) => r.amount), 1);

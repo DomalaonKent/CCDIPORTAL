@@ -29,8 +29,23 @@ def _rows(db: Session, sql: str, **p):
 
 @router.get("/accounting/reports")
 def reports(start: date, end: date, db: Session = Depends(get_db), _: User = Depends(staff)):
+    from .pdfs import by_course, collectibles, scholars  # iwas circular import
     p = {"a": start, "b": end}
+    col = collectibles(db)
+    sch: dict[str, dict] = {}
+    for r in scholars(db):
+        g = sch.setdefault(r["scholarship"], {"label": r["scholarship"], "n": 0, "amount": 0.0})
+        g["n"] += 1
+        g["amount"] += float(r["discount_amount"])
     return {
+        "by_course": [{k: float(v) if isinstance(v, Decimal) else v for k, v in r.items()} for r in by_course(db, start, end)],
+        "collectibles": {"n": len(col), "balance": sum(float(r["balance"]) for r in col),
+                         "overdue": sum(float(r["overdue"]) for r in col),
+                         "top": [{"student_number": r["student_number"], "name": r["name"], "course": r["course"],
+                                  "balance": float(r["balance"]), "overdue": float(r["overdue"]),
+                                  "next_due": r["next_due"].isoformat() if r["next_due"] else None}
+                                 for r in sorted(col, key=lambda r: (-float(r["overdue"]), -float(r["balance"])))[:10]]},
+        "scholars": sorted(sch.values(), key=lambda g: -g["amount"]),
         "total": _rows(db, f"SELECT coalesce(sum(t.amount),0) AS amount, count(*) AS n {PAID}", **p)[0],
         "by_channel": _rows(db, f"SELECT coalesce(t.payment_channel,'other') AS label, count(*) AS n, sum(t.amount) AS amount {PAID} GROUP BY 1 ORDER BY 1", **p),
         "by_day": _rows(db, f"SELECT {DAY} AS label, count(*) AS n, sum(t.amount) AS amount {PAID} GROUP BY 1 ORDER BY 1", **p),

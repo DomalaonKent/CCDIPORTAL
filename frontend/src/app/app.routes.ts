@@ -98,6 +98,11 @@ export const routes: Routes = [
     loadComponent: () => import('./features/accounting/curriculum-presets/curriculum-presets.component').then((m) => m.CurriculumPresets),
   },
   {
+    path: 'accounting/scholarships',
+    canActivate: [authGuard, roleGuard('accounting', 'administrator')],
+    loadComponent: () => import('./features/accounting/scholarships/scholarships.component').then((m) => m.Scholarships),
+  },
+  {
     path: 'accounting/fees',
     canActivate: [authGuard, roleGuard('accounting', 'administrator')],
     loadComponent: () => import('./features/accounting/fee-settings/fee-settings.component').then((m) => m.FeeSettings),

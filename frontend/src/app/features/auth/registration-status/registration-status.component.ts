@@ -49,6 +49,30 @@ export class RegistrationStatusPage {
   reg = signal<RegistrationStatus | null>(null);
   notFound = signal(false);
   copied = signal(false);
+  resubBusy = signal(false);
+  resubError = signal('');
+  readonly docs: [string, string][] = [['photo', '2x2 ID photo'], ['white_form', 'Scanned white form'], ['valid_id', 'Valid ID'], ['proof_of_enrollment', 'Proof of enrollment']];
+  private picked: Record<string, File> = {};
+
+  pick(key: string, e: Event): void {
+    const f = (e.target as HTMLInputElement).files?.[0];
+    if (f) this.picked[key] = f;
+  }
+
+  resubmit(token: string): void {
+    const data = new FormData();
+    for (const [k, f] of Object.entries(this.picked)) data.append(k, f);
+    if (!Object.keys(this.picked).length) { this.resubError.set('Choose at least one file to upload.'); return; }
+    this.resubBusy.set(true); this.resubError.set('');
+    this.api.resubmit(token, data).subscribe({
+      next: () => { this.resubBusy.set(false); this.picked = {}; this.api.status(token).subscribe((r) => this.reg.set(r)); },
+      error: (e) => {
+        this.resubBusy.set(false);
+        const d = e?.error?.detail;
+        this.resubError.set(typeof d === 'string' ? d : (Array.isArray(d) && d[0]?.msg) || 'Upload failed. Please try again.');
+      },
+    });
+  }
 
   config = computed(() => CONFIG[this.reg()?.status ?? 'pending'] ?? CONFIG['pending']);
   steps = computed(() => {

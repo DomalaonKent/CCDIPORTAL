@@ -1,6 +1,7 @@
 from datetime import date, datetime
 
 from sqlalchemy import BigInteger, Boolean, Date, Enum as PgEnum, ForeignKey, SmallInteger, String, Text
+from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from .db import Base
@@ -115,6 +116,9 @@ class StudentRegistration(Base):
     emergency_contact: Mapped[str | None] = mapped_column(String(255))
     valid_id_path: Mapped[str | None] = mapped_column(String(500))
     proof_of_enrollment_path: Mapped[str | None] = mapped_column(String(500))
+    photo_path: Mapped[str | None] = mapped_column(String(500))  # 2x2 ID photo
+    white_form_path: Mapped[str | None] = mapped_column(String(500))  # scanned white (registration) form
+    verification: Mapped[dict | None] = mapped_column(JSONB)
     password_hash: Mapped[str | None] = mapped_column(String(255))
     status: Mapped[str] = mapped_column(
         PgEnum("pending", "approved", "rejected", "needs_revision", name="registration_status", create_type=False),

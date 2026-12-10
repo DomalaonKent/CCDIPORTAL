@@ -7,7 +7,10 @@
       </div>
       <div class="dl">
         <button type="button" class="k-btn" (click)="excel()"><app-icon name="receipt" [size]="16" /> Excel (CSV)</button>
-        <app-pdf [path]="'report?start=' + start() + '&end=' + end()" label="PDF report" />
+        <app-pdf [path]="'report?start=' + start() + '&end=' + end()" label="Financial Report" variant="primary" />
+        <app-pdf [path]="'assessments?course=' + course() + '&year_level=' + (year() || 0) + '&batch=' + batch()" label="Student Assessments" />
+        <app-pdf [path]="'receipts?start=' + start() + '&end=' + end() + '&batch=' + batch()" label="Payment Receipts" />
+        <app-pdf [path]="'yearly?year=' + year4()" label="Full Year Report" variant="accent" />
       </div>
     </div>
 
@@ -48,6 +51,58 @@
         </section>
       </div>
 
+      <section class="k-box pane" aria-labelledby="rq-h">
+        <div class="ph">
+          <h2 id="rq-h" class="k-h2">Collectibles <span class="k-hint">as of today</span></h2>
+          <app-pdf [path]="'collectibles?course=' + course() + '&year_level=' + (year() || 0)" label="Collectibles PDF" />
+        </div>
+        <p class="k-hint">{{ d.collectibles.n }} student(s) with a balance. Total collectible <b>{{ peso(d.collectibles.balance) }}</b>, of which <b class="bad">{{ peso(d.collectibles.overdue) }}</b> is overdue. Use the course and year filters under “Download filters” to narrow the PDF.</p>
+        @if (d.collectibles.top.length) {
+          <div class="scroll">
+            <table class="rtbl">
+              <caption class="k-hint">Top 10, most overdue first</caption>
+              <thead><tr><th>Student No.</th><th>Name</th><th>Course</th><th class="r">Balance</th><th class="r">Overdue</th><th>Next due</th></tr></thead>
+              <tbody>
+                @for (c of d.collectibles.top; track c.student_number) {
+                  <tr><td>{{ c.student_number }}</td><td>{{ c.name }}</td><td>{{ c.course }}</td><td class="r">{{ peso(c.balance) }}</td>
+                    <td class="r" [class.bad]="c.overdue > 0">{{ c.overdue ? peso(c.overdue) : '-' }}</td><td>{{ c.next_due ? date(c.next_due) : '-' }}</td></tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        }
+      </section>
+
+      <section class="k-box pane" aria-labelledby="bc-h">
+        <div class="ph">
+          <h2 id="bc-h" class="k-h2">By course</h2>
+          <app-pdf [path]="'by-course?start=' + start() + '&end=' + end()" label="By course PDF" />
+        </div>
+        <div class="scroll">
+          <table class="rtbl">
+            <thead><tr><th>Course</th><th class="r">Students</th><th class="r">Payments</th><th class="r">Collected (period)</th><th class="r">Collectible</th><th class="r">Scholarship discounts</th></tr></thead>
+            <tbody>
+              @for (c of d.by_course; track c.course) {
+                <tr><td><b>{{ c.course }}</b></td><td class="r">{{ c.students }}</td><td class="r">{{ c.payments }}</td><td class="r">{{ peso(c.collected) }}</td><td class="r">{{ peso(c.collectible) }}</td><td class="r">{{ peso(c.discounts) }}</td></tr>
+              } @empty { <tr><td colspan="6">No courses.</td></tr> }
+            </tbody>
+            @if (d.by_course.length) {
+              <tfoot><tr><th>Total</th><td class="r">{{ courseTotal().students }}</td><td class="r">{{ courseTotal().payments }}</td><td class="r">{{ peso(courseTotal().collected) }}</td><td class="r">{{ peso(courseTotal().collectible) }}</td><td class="r">{{ peso(courseTotal().discounts) }}</td></tr></tfoot>
+            }
+          </table>
+        </div>
+      </section>
+
+      <section class="k-box pane" aria-labelledby="sc-h">
+        <div class="ph">
+          <h2 id="sc-h" class="k-h2">Scholarships <span class="k-hint">active assessments</span></h2>
+          <app-pdf path="scholars" label="Scholarship report PDF" />
+        </div>
+        @for (c of scholarBars(); track c.name) {
+          <div class="bar"><div class="bl"><span>{{ c.name }}</span><b>{{ peso(c.amount) }}</b></div><div class="track"><i [style.width.%]="c.pct"></i></div><small>{{ c.n }} scholar(s)</small></div>
+        } @empty { <p class="none">No scholars this term.</p> }
+      </section>
+
       <section class="k-box pane" aria-labelledby="dy-h">
         <h2 id="dy-h" class="k-h2">Collected per day</h2>
         @for (c of days(); track c.name) {
@@ -59,15 +114,13 @@
     }
 
     <details class="k-box more">
-      <summary>More downloads (full year and bulk printing)</summary>
+      <summary>Download filters (course, year level, batch)</summary>
       <div class="morebody">
-        <div class="row"><span>Full-year report for {{ year4() }}</span><app-pdf [path]="'yearly?year=' + year4()" label="Full-year PDF" /></div>
-        <div class="row"><span>All receipts in the selected period (500 per batch)</span><app-pdf [path]="'receipts?start=' + start() + '&end=' + end() + '&batch=' + batch()" label="Receipts PDF" /></div>
+        <p class="k-hint">These filters apply to Student Assessments (300 per batch) and Payment Receipts (500 per batch, batch number only).</p>
         <div class="bulk">
           <div class="k-field"><label for="b-c">Course code <span class="k-hint">(empty = all)</span></label><input id="b-c" class="k-input" [value]="course()" (input)="course.set(v($event))" placeholder="e.g. BSIT" /></div>
           <div class="k-field"><label for="b-y">Year level <span class="k-hint">(empty = all)</span></label><input id="b-y" class="k-input" type="number" min="1" max="6" [value]="year()" (input)="year.set(v($event))" /></div>
           <div class="k-field"><label for="b-b">Batch number</label><input id="b-b" class="k-input" type="number" min="1" [value]="batch()" (input)="batch.set(+v($event) || 1)" /></div>
-          <app-pdf [path]="'assessments?course=' + course() + '&year_level=' + (year() || 0) + '&batch=' + batch()" label="Assessments PDF (300 per batch)" />
         </div>
       </div>
     </details>

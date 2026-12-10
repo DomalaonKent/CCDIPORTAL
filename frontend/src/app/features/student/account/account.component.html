@@ -95,7 +95,7 @@
                           <tr><td>Other Fees</td><td class="r">{{ peso(d.assessment.other_fees) }}</td></tr>
                         }
                         @if (d.assessment.discount_amount > 0) {
-                          <tr><td>Discount{{ d.assessment.discount_name ? ' — ' + d.assessment.discount_name : '' }}</td><td class="r green">−{{ peso(d.assessment.discount_amount) }}</td></tr>
+                          <tr><td>Tuition fee discount{{ d.assessment.discount_name ? ' — ' + d.assessment.discount_name : '' }}</td><td class="r green">−{{ peso(d.assessment.discount_amount) }}</td></tr>
                         }
                         <tr><td><b>Total Assessment</b></td><td class="r"><b class="blue">{{ peso(d.assessment.total_assessment) }}</b></td></tr>
                       </tbody>
@@ -142,12 +142,15 @@
                 <p class="sec">Enrolled Subjects</p>
                 <div class="tbl-wrap">
                   <table class="tbl">
-                    <thead><tr><th>Code</th><th>Subject</th><th class="r">Lec</th><th class="r">Lab</th><th class="r">Amount</th></tr></thead>
+                    <thead><tr><th>Code</th><th>Subject</th><th class="r">Lec</th><th class="r">Lab</th><th class="r">Total units</th><th class="r">Amount</th></tr></thead>
                     <tbody>
                       @for (s of d.subjects; track s.code) {
-                        <tr><td class="mono">{{ s.code }}</td><td>{{ s.name }}</td><td class="r">{{ s.lec_units }}</td><td class="r">{{ s.lab_units }}</td><td class="r">{{ peso(s.amount) }}</td></tr>
+                        <tr><td class="mono">{{ s.code }}</td><td>{{ s.name }}</td><td class="r">{{ s.lec_units }}</td><td class="r">{{ s.lab_units }}</td><td class="r">{{ s.total_units }}</td><td class="r">{{ peso(s.amount) }}</td></tr>
                       }
                     </tbody>
+                    @if (d.subjects.length) {
+                      <tfoot><tr><th colspan="2">Total</th><td class="r">{{ units(d.subjects, 'lec_units') }}</td><td class="r">{{ units(d.subjects, 'lab_units') }}</td><td class="r"><b>{{ units(d.subjects, 'total_units') }}</b></td><td class="r">{{ peso(units(d.subjects, 'amount')) }}</td></tr></tfoot>
+                    }
                   </table>
                 </div>
               }

@@ -1,4 +1,4 @@
-    .page { min-height: 100vh; background: #f9fafb; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 1rem; }
+.page { min-height: 100vh; background: #f9fafb; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 1rem; }
     .card { width: 100%; max-width: 32rem; background: #fff; border-radius: .75rem; border: 1px solid #e5e7eb; box-shadow: 0 1px 2px 0 rgb(0 0 0 / .05); overflow: hidden; }
     .header { background: var(--primary); padding: 1.25rem 1.5rem; color: var(--primary-foreground); }
     .header h1 { font-size: 1.125rem; font-weight: 700; }
@@ -50,3 +50,10 @@
     .btn.outline:hover { background: #f9fafb; }
     .copy { margin-top: 1rem; font-size: .75rem; color: #9ca3af; }
   
+
+.note.resub { display: flex; flex-direction: column; gap: .625rem; background: #f8fafc; border: 1px solid #e3e8f1; }
+.rfile { display: flex; flex-direction: column; gap: .25rem; font-size: .875rem; }
+.resub-btn { align-self: flex-start; min-height: 2.5rem; padding: .5rem 1rem; border: 0; border-radius: .625rem; background: #1d3fa0; color: #fff; font: inherit; font-weight: 600; cursor: pointer; }
+.resub-btn:disabled { opacity: .6; }
+.resub-btn:focus-visible { outline: 2px solid #1d3fa0; outline-offset: 2px; }
+.err { color: #b91c1c; }

@@ -350,6 +350,7 @@ def registration_detail(reg_id: int, db: Session = Depends(get_db), _: User = De
         "semester": r.semester, "school_year": r.school_year, "student_type": r.student_type,
         "guardian_name": r.guardian_name, "guardian_contact": r.guardian_contact, "emergency_contact": r.emergency_contact,
         "has_valid_id": bool(r.valid_id_path), "has_proof_of_enrollment": bool(r.proof_of_enrollment_path),
+        "has_photo": bool(r.photo_path), "has_white_form": bool(r.white_form_path), "verification": r.verification,
         "status": r.status, "status_label": STATUS_LABEL.get(r.status, r.status),
         "status_color": STATUS_COLOR.get(r.status, "gray"),
         "submitted_at": r.submitted_at.isoformat(),
@@ -361,7 +362,8 @@ def registration_detail(reg_id: int, db: Session = Depends(get_db), _: User = De
 @router.get("/registrations/{reg_id}/document/{doc_type}")
 def registration_document(reg_id: int, doc_type: str, db: Session = Depends(get_db), _: User = Depends(approvers)):
     r = _get_reg(db, reg_id)
-    rel = {"valid_id": r.valid_id_path, "proof_of_enrollment": r.proof_of_enrollment_path}.get(doc_type)
+    rel = {"valid_id": r.valid_id_path, "proof_of_enrollment": r.proof_of_enrollment_path,
+           "photo": r.photo_path, "white_form": r.white_form_path}.get(doc_type)
     if not rel:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Document not found.")
     path = (STORAGE_DIR.parent / rel).resolve()
@@ -375,10 +377,32 @@ def _ensure_open(reg: StudentRegistration, allowed=("pending", "needs_revision")
         raise HTTPException(status.HTTP_409_CONFLICT, f"This registration is already {STATUS_LABEL.get(reg.status, reg.status).lower()}.")
 
 
+class VerifyChecks(BaseModel):
+    identity_verified: bool = False
+    photo_matches: bool = False
+    white_form_verified: bool = False
+    documents_complete: bool = False
+
+
+class ApproveIn(BaseModel):
+    checks: VerifyChecks
+    remarks: str = Field("", max_length=1000)
+
+
 @router.post("/registrations/{reg_id}/approve")
-def approve_registration(reg_id: int, db: Session = Depends(get_db), reviewer: User = Depends(approvers)):
+def approve_registration(reg_id: int, body: ApproveIn, db: Session = Depends(get_db),
+                         reviewer: User = Depends(require_roles("accounting"))):
+    """Panel: Accounting ang nag-a-approve ng account, matapos i-verify ang photo at mga dokumento."""
     reg = _get_reg(db, reg_id)
     _ensure_open(reg)
+    if not reg.photo_path or not reg.white_form_path:
+        raise HTTPException(status.HTTP_409_CONFLICT, "The photo and the scanned white form are required. Request a revision first.")
+    missing = [k for k, v in body.checks.model_dump().items() if not v]
+    if missing:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "Complete every verification check before approving.")
+    verification = {"checks": body.checks.model_dump(), "remarks": body.remarks.strip() or None,
+                    "verified_by": reviewer.full_name, "verified_by_id": reviewer.id,
+                    "verified_at": datetime.now(timezone.utc).isoformat()}
     if not reg.password_hash:
         raise HTTPException(status.HTTP_409_CONFLICT, "This registration has no password on file.")
     if db.execute(text("SELECT 1 FROM users WHERE email = :e"), {"e": reg.email}).first():
@@ -406,9 +430,10 @@ def approve_registration(reg_id: int, db: Session = Depends(get_db), reviewer: U
         text(
             """INSERT INTO students (user_id, student_number, last_name, first_name, middle_name, suffix, gender,
                    civil_status, birthday, phone, course_id, year_level, is_irregular, status, enrollment_date,
-                   address_house_lot, address_street, address_barangay, address_city, address_province, address_zip, metadata)
+                   address_house_lot, address_street, address_barangay, address_city, address_province, address_zip, metadata,
+                   profile_picture)
                VALUES (:uid, :num, :ln, :fn, :mn, :sx, :g, :cs, :bd, :ph, :cid, :yl, :irr, 'active', CURRENT_DATE,
-                   :ah, :ast, :ab, :ac, :ap, :az, CAST(:meta AS jsonb))
+                   :ah, :ast, :ab, :ac, :ap, :az, CAST(:meta AS jsonb), :pic)
                RETURNING id"""
         ),
         {
@@ -416,11 +441,14 @@ def approve_registration(reg_id: int, db: Session = Depends(get_db), reviewer: U
             "sx": reg.suffix, "g": reg.gender, "cs": reg.civil_status, "bd": reg.birthdate, "ph": reg.contact_number,
             "cid": course_id, "yl": YEAR_NUM.get(reg.year_level), "irr": reg.student_type == "irregular",
             "ah": reg.address_house, "ast": reg.address_street, "ab": reg.address_barangay, "ac": reg.address_city,
-            "ap": reg.address_province, "az": reg.address_zip,
+            "ap": reg.address_province, "az": reg.address_zip, "pic": reg.photo_path,
             "meta": __import__("json").dumps({
                 "registration_id": reg.id, "student_type": reg.student_type, "course_text": reg.course,
                 "existing_student_id": reg.existing_student_id, "emergency_contact": reg.emergency_contact,
                 "semester": reg.semester, "school_year": reg.school_year,
+                "documents": {"photo": reg.photo_path, "white_form": reg.white_form_path,
+                              "valid_id": reg.valid_id_path, "proof_of_enrollment": reg.proof_of_enrollment_path},
+                "verification": verification,
             }),
         },
     ).scalar()
@@ -435,6 +463,7 @@ def approve_registration(reg_id: int, db: Session = Depends(get_db), reviewer: U
     )
 
     reg.status = "approved"
+    reg.verification = verification
     reg.reviewed_at = datetime.now(timezone.utc)
     db.execute(text("UPDATE student_registrations SET reviewed_by = :r, password_hash = NULL WHERE id = :i"),
                {"r": reviewer.id, "i": reg.id})

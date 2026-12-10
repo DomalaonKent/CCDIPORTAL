@@ -124,18 +124,39 @@ def ledger(sid: int, db: Session = Depends(get_db), _: User = Depends(staff)):
             "assessment": {"number": a["assessment_number"], "school_year": a["school_year"], "semester": a["semester"],
                            "total": num(a["total_assessment"])} if a else None,
             "terms": [_term_out(t) for t in _terms(db, a["id"])] if a else [],
-            "transactions": [_tx_out(r) for r in tx]}
+            "transactions": [_tx_out(r) for r in tx],
+            "ledger": ledger_rows(db, sid)}
+
+
+POSTED = "t.status = 'paid'"  # charge/adjustment/refund are recorded as 'paid' when posted
+
+
+def ledger_rows(db: Session, sid: int) -> list[dict]:
+    """Ledger format: Debit (charges/refunds) | Credit (payments/adjustments) | Running balance.
+    Posted entries lang (pending/failed online payments are not in the books yet)."""
+    rows = db.execute(text(f"""SELECT t.id, (coalesce(t.paid_at, t.created_at) AT TIME ZONE 'Asia/Manila')::date AS d,
+        t.kind::text AS kind, t.description, coalesce(t.or_number, t.reference) AS ref, t.amount
+        FROM transactions t WHERE t.student_id = :i AND {POSTED}
+        ORDER BY coalesce(t.paid_at, t.created_at), t.id"""), {"i": sid}).mappings().all()
+    bal, out = 0, []
+    for r in rows:
+        amt = _cents(r["amount"])
+        debit = amt if r["kind"] in ("charge", "refund") else 0
+        credit = amt if r["kind"] in ("payment", "adjustment") else 0
+        bal += debit - credit
+        out.append({"id": r["id"], "date": r["d"].isoformat(), "kind": r["kind"], "particulars": r["description"],
+                    "ref": r["ref"], "debit": debit / 100, "credit": credit / 100, "balance": bal / 100})
+    return out
 
 
 class AssessIn(BaseModel):
     school_year: str = Field(pattern=r"^\d{4}-\d{4}$")
     semester: int = Field(ge=1, le=3)
     year_level: int = Field(ge=1, le=6)
-    subject_ids: list[int] = Field(default_factory=list, max_length=40)  # picked subjects (preferred)
-    lec_units: Decimal = Field(0, ge=0, le=50)  # manual fallback when no subjects are picked
-    lab_subjects: int = Field(0, ge=0, le=20)
-    nstp_units: Decimal = Field(0, ge=0, le=10)
-    discount_percent: Decimal = Field(0, ge=0, le=100)
+    # Panel: "follow subjects + units" -> ang assessment ay laging galing sa mga napiling subject.
+    subject_ids: list[int] = Field(min_length=1, max_length=40)
+    scholarship_id: int | None = None          # galing sa Scholarships setup (preferred)
+    discount_percent: Decimal = Field(0, ge=0, le=100)  # para lang sa "Other / Custom" (walang scholarship_id)
     discount_name: str = Field("", max_length=100)
     save: bool = False  # False = preview only
 
@@ -155,31 +176,47 @@ def _picked(db: Session, ids: list[int]):
     return rows
 
 
+def _scholarship(db: Session, b: AssessIn) -> tuple[int | None, Decimal, str]:
+    """Scholarship galing sa database. Custom discount = kailangan may pangalan."""
+    if b.scholarship_id:
+        r = db.execute(text("SELECT id, name, discount_percent FROM scholarships WHERE id = :i AND is_active"),
+                       {"i": b.scholarship_id}).mappings().first()
+        if not r:
+            raise HTTPException(400, "The selected scholarship is no longer available.")
+        return r["id"], Decimal(r["discount_percent"]), r["name"]
+    if b.discount_percent > 0 and not b.discount_name.strip():
+        raise HTTPException(422, "Enter the name of the custom scholarship / discount.")
+    return None, b.discount_percent, b.discount_name.strip()
+
+
 def _compute(db: Session, b: AssessIn):
-    """Same rules as the old system (AssessmentService::compute):
-    tuition = (billable lec + NSTP units) x rate. Discount % applies to all lec units incl. NSTP,
-    except 100% = every non-NSTP lec unit waived and NSTP billed in full.
-    Lab = lab subjects x lab fee, plus the entrepreneurship fee once if there is any lab subject.
-    Lab and miscellaneous fees are never discounted. All math in whole cents."""
+    """Assessment computation (all math in whole cents).
+    Units: every picked subject contributes its lecture and laboratory units; total units = lec + lab (NSTP included).
+    Tuition = (non-NSTP lec units + NSTP units) x rate per unit.
+    Tuition fee discount (scholarship) = pct of the tuition of the non-NSTP lecture units only.
+    NSTP is always billed in full, lab and miscellaneous fees are never discounted.
+    Lab = lab subjects x lab fee, plus the entrepreneurship fee once if there is any lab subject."""
     fees = db.execute(text("SELECT code, name, category, amount FROM fee_settings WHERE is_active ORDER BY sort_order")).mappings().all()
     rate = {f["code"]: _cents(f["amount"]) for f in fees}
     terms = [f for f in fees if f["category"] == "term"]
     if "tuition_per_unit" not in rate or len(terms) < 2:
         raise HTTPException(409, "Fee settings are missing. Run database/005_fee_settings.sql.")
     unit = rate["tuition_per_unit"]
+    sch_id, pct, sch_name = _scholarship(db, b)
 
     subs = _picked(db, b.subject_ids)
-    if subs:
-        lec = sum((s["lec_units"] for s in subs if not s["is_nstp"]), Decimal(0))
-        nstp = sum((s["lec_units"] for s in subs if s["is_nstp"]), Decimal(0))
-        labs = sum(1 for s in subs if not s["is_nstp"] and s["lab_units"] > 0)
-    else:
-        lec, nstp, labs = b.lec_units, b.nstp_units, b.lab_subjects
+    lec = sum((s["lec_units"] for s in subs if not s["is_nstp"]), Decimal(0))
+    nstp = sum((s["lec_units"] for s in subs if s["is_nstp"]), Decimal(0))
+    lab_units = sum((s["lab_units"] for s in subs), Decimal(0))
+    labs = sum(1 for s in subs if not s["is_nstp"] and s["lab_units"] > 0)
 
-    raw = _round((lec + nstp) * unit)
-    disc = _round(lec * unit) if b.discount_percent == 100 else _round(raw * b.discount_percent / 100)
+    lec_tuition = _round(lec * unit)
+    nstp_tuition = _round(nstp * unit)
+    raw = lec_tuition + nstp_tuition
+    disc = _round(lec_tuition * pct / 100)
     tuition = raw - disc
-    lab_fee = labs * rate.get("lab_fee_per_subject", 0)
+    lab_each = rate.get("lab_fee_per_subject", 0)
+    lab_fee = labs * lab_each
     entrep = rate.get("entrepreneurship_fee", 0) if labs else 0
     lab = lab_fee + entrep
     misc_items = [f for f in fees if f["category"] in ("miscellaneous", "other")]
@@ -195,15 +232,30 @@ def _compute(db: Session, b: AssessIn):
             used += amt
         plan.append({"term_name": t["name"], "percentage": float(t["amount"]), "amount": amt / 100})
 
-    lab_each = rate.get("lab_fee_per_subject", 0)
-    lines = [{"id": s["id"], "code": s["code"], "name": s["name"], "lec_units": float(s["lec_units"]),
-              "lab_units": float(s["lab_units"]), "is_nstp": s["is_nstp"],
-              "tuition": _round(s["lec_units"] * unit) / 100,
-              "lab": (lab_each / 100) if (s["lab_units"] > 0 and not s["is_nstp"]) else 0} for s in subs]
-    return {"raw_tuition": raw / 100, "tuition": tuition / 100, "discount": disc / 100,
+    lines = []
+    for s in subs:
+        lec_c = _round(s["lec_units"] * unit)
+        disc_c = 0 if s["is_nstp"] else _round(lec_c * pct / 100)
+        lab_c = lab_each if (s["lab_units"] > 0 and not s["is_nstp"]) else 0
+        lines.append({"id": s["id"], "code": s["code"], "name": s["name"], "lec_units": float(s["lec_units"]),
+                      "lab_units": float(s["lab_units"]), "total_units": float(s["lec_units"] + s["lab_units"]),
+                      "is_nstp": s["is_nstp"], "tuition": lec_c / 100, "discount": disc_c / 100, "lab": lab_c / 100,
+                      "amount": (lec_c - disc_c + lab_c) / 100})
+    # rounding per line can differ by a centavo from the total discount: ilagay sa unang non-NSTP line
+    diff = disc - sum(_cents(l["discount"]) for l in lines)
+    if diff:
+        first = next((l for l in lines if not l["is_nstp"]), None)
+        if first:
+            first["discount"] = (_cents(first["discount"]) + diff) / 100
+            first["amount"] = (_cents(first["amount"]) - diff) / 100
+    return {"raw_tuition": raw / 100, "lec_tuition": lec_tuition / 100, "nstp_tuition": nstp_tuition / 100,
+            "tuition": tuition / 100, "discount": disc / 100,
+            "scholarship": {"id": sch_id, "name": sch_name or None, "percent": float(pct)},
             "lab_fee": lab_fee / 100, "entrepreneurship_fee": entrep / 100, "lab": lab / 100, "misc": misc / 100,
             "total": (base + misc) / 100, "terms": plan,
-            "units": {"lec": float(lec), "nstp": float(nstp), "lab_subjects": labs},
+            "units": {"lec": float(lec), "nstp": float(nstp), "lab": float(lab_units),
+                      "total": float(lec + nstp + lab_units), "billable": float(lec + nstp),
+                      "lab_subjects": labs, "subjects": len(subs)},
             "subjects": lines,
             "breakdown": [{"name": f["name"], "amount": float(f["amount"])} for f in misc_items]}
 
@@ -223,18 +275,20 @@ def assess(sid: int, b: AssessIn, db: Session = Depends(get_db), user: User = De
                   {"i": sid, "t": term}).first():
         raise HTTPException(409, "This student already has an assessment for this semester.")
     db.execute(text("UPDATE student_assessments SET status='completed' WHERE student_id=:i AND status='active'"), {"i": sid})
-    dtype = "full" if b.discount_percent == 100 else ("percentage" if b.discount_percent > 0 else None)
+    sch = c["scholarship"]
+    dtype = None if not sch["percent"] else ("scholarship" if sch["id"] else "custom")
     aid = db.execute(text("""INSERT INTO student_assessments (assessment_number, student_id, term_id, course_id, year_level,
-        tuition_fee, other_fees, discount_type, discount_name, discount_amount, total_assessment, fee_breakdown, created_by)
-        VALUES (:n,:i,:t,:c,:yl,:tf,:of,:dt,:dn,:da,:tot,CAST(:fb AS jsonb),:u) RETURNING id"""),
+        tuition_fee, other_fees, discount_type, discount_name, discount_amount, total_assessment, fee_breakdown, created_by,
+        scholarship_id, discount_percent)
+        VALUES (:n,:i,:t,:c,:yl,:tf,:of,:dt,:dn,:da,:tot,CAST(:fb AS jsonb),:u,:sid,:dp) RETURNING id"""),
         {"n": f"ASM-{date.today().year}-{uuid.uuid4().hex[:8].upper()}", "i": sid, "t": term, "c": s["course_id"],
          "yl": b.year_level, "tf": c["tuition"], "of": round(c["lab"] + c["misc"], 2), "dt": dtype,
-         "dn": b.discount_name or None, "da": c["discount"], "tot": c["total"],
-         "fb": json.dumps(c["breakdown"]), "u": user.id}).scalar_one()
+         "dn": sch["name"] if sch["percent"] else None, "da": c["discount"], "tot": c["total"],
+         "fb": json.dumps(c["breakdown"]), "u": user.id, "sid": sch["id"], "dp": sch["percent"]}).scalar_one()
     for l in c["subjects"]:
         db.execute(text("""INSERT INTO assessment_subjects (assessment_id, subject_id, lec_units, lab_units, amount)
             VALUES (:a,:s,:lu,:bu,:m)"""),
-            {"a": aid, "s": l["id"], "lu": l["lec_units"], "bu": l["lab_units"], "m": round(l["tuition"] + l["lab"], 2)})
+            {"a": aid, "s": l["id"], "lu": l["lec_units"], "bu": l["lab_units"], "m": l["amount"]})
     for n, t in enumerate(c["terms"], 1):
         db.execute(text("""INSERT INTO student_payment_terms (assessment_id, term_name, term_order, percentage, amount, balance, status)
             VALUES (:a,:n,:o,:p,:m,:m,CAST(:s AS term_status))"""),
@@ -344,3 +398,58 @@ def cashier_payment(sid: int, b: PayIn, db: Session = Depends(get_db), user: Use
     db.execute(text("UPDATE accounts SET balance=greatest(balance-:m,0) WHERE id=:ac"), {"m": b.amount, "ac": s["account_id"]})
     db.commit()
     return {"id": tid}
+
+
+# ------------------------------------------------------------ scholarships
+class ScholarshipIn(BaseModel):
+    name: str = Field(min_length=2, max_length=120)
+    sponsor: str = Field("", max_length=120)
+    discount_percent: Decimal = Field(ge=0, le=100, decimal_places=2)
+    requirements: str = Field("", max_length=1000)
+
+
+def _sch_out(r) -> dict:
+    return {**r, "discount_percent": float(r["discount_percent"])}
+
+
+@router.get("/scholarships")
+def scholarships(all: bool = False, db: Session = Depends(get_db), _: User = Depends(staff)):
+    rows = db.execute(text(f"""SELECT x.id, x.code, x.name, x.sponsor, x.discount_percent, x.requirements, x.is_active,
+        (SELECT count(*) FROM student_assessments a WHERE a.scholarship_id = x.id AND a.status = 'active') AS scholars
+        FROM scholarships x {"" if all else "WHERE x.is_active"} ORDER BY x.discount_percent DESC, x.name""")).mappings().all()
+    return [_sch_out(r) for r in rows]
+
+
+@router.post("/scholarships", status_code=201)
+def add_scholarship(b: ScholarshipIn, db: Session = Depends(get_db), _: User = Depends(only("Accounting Staff"))):
+    i = db.execute(text("""INSERT INTO scholarships (code, name, sponsor, discount_percent, requirements)
+        VALUES (:c, :n, :s, :p, :r) RETURNING id"""),
+        {"c": f"sch-{uuid.uuid4().hex[:10]}", "n": b.name.strip(), "s": b.sponsor.strip() or None,
+         "p": b.discount_percent, "r": b.requirements.strip() or None}).scalar_one()
+    db.commit()
+    return {"id": i}
+
+
+@router.put("/scholarships/{xid}")
+def edit_scholarship(xid: int, b: ScholarshipIn, db: Session = Depends(get_db), _: User = Depends(only("Accounting Staff"))):
+    # Hindi nagbabago ang mga nagawa nang assessment: naka-save doon ang % at halaga noong ginawa.
+    n = db.execute(text("""UPDATE scholarships SET name=:n, sponsor=:s, discount_percent=:p, requirements=:r WHERE id=:i"""),
+                   {"n": b.name.strip(), "s": b.sponsor.strip() or None, "p": b.discount_percent,
+                    "r": b.requirements.strip() or None, "i": xid}).rowcount
+    if not n:
+        raise HTTPException(404, "Scholarship not found.")
+    db.commit()
+    return {"ok": True}
+
+
+class ActiveIn(BaseModel):
+    is_active: bool
+
+
+@router.post("/scholarships/{xid}/active")
+def toggle_scholarship(xid: int, b: ActiveIn, db: Session = Depends(get_db), _: User = Depends(only("Accounting Staff"))):
+    n = db.execute(text("UPDATE scholarships SET is_active=:a WHERE id=:i"), {"a": b.is_active, "i": xid}).rowcount
+    if not n:
+        raise HTTPException(404, "Scholarship not found.")
+    db.commit()
+    return {"ok": True}

@@ -88,7 +88,7 @@
             } @else {
               <div class="tbl-scroll">
                 <table class="tbl">
-                  <thead><tr><th><span class="sr">Include</span></th><th>Code</th><th>Subject</th><th class="r">Lec</th><th class="r">Lab</th></tr></thead>
+                  <thead><tr><th><span class="sr">Include</span></th><th>Code</th><th>Subject</th><th class="r">Lec</th><th class="r">Lab</th><th class="r">Total</th></tr></thead>
                   <tbody>
                     @for (s of subjects(); track s.id) {
                       <tr [class.off]="!picked().has(s.id)">
@@ -97,12 +97,13 @@
                         <td>{{ s.name }} @if (s.is_nstp) { <span class="k-tag">NSTP, billed in full</span> }</td>
                         <td class="r">{{ s.lec_units }}</td>
                         <td class="r">{{ s.lab_units }}</td>
+                        <td class="r"><b>{{ s.lec_units + s.lab_units }}</b></td>
                       </tr>
                     }
                   </tbody>
                 </table>
               </div>
-              <p class="k-hint">{{ sel().count }} subject(s): {{ sel().lec }} lecture units, {{ sel().nstp }} NSTP units, {{ sel().labs }} lab subject(s).</p>
+              <p class="k-hint">{{ sel().count }} subject(s): {{ sel().lec }} lecture + {{ sel().nstp }} NSTP + {{ sel().lab }} laboratory units = <b>{{ sel().lec + sel().nstp + sel().lab }} total units</b>, {{ sel().labs }} lab subject(s).</p>
             }
           </section>
 
@@ -110,29 +111,35 @@
           <section class="k-box pane" aria-labelledby="n4">
             <h2 id="n4" class="k-h2">4. Scholarship / Discount</h2>
             <div class="tiles" role="group" aria-label="Scholarship or discount type">
-              @for (s of scholarships; track s.key) {
-                <button type="button" class="tile" [attr.aria-pressed]="scholarship() === s.key" (click)="pickScholarship(s.key)">
-                  <b>{{ s.label }}</b><span>{{ s.note }}</span>
+              <button type="button" class="tile" [attr.aria-pressed]="scholarship() === 'none'" (click)="pickScholarship('none')">
+                <b>No Scholarship</b><span>Full tuition applies</span>
+              </button>
+              @for (s of scholarships(); track s.id) {
+                <button type="button" class="tile" [attr.aria-pressed]="scholarship() === '' + s.id" (click)="pickScholarship('' + s.id)">
+                  <b>{{ s.name }}</b><span>{{ s.discount_percent }}% off tuition{{ s.sponsor ? ', ' + s.sponsor : '' }}</span>
                 </button>
               }
+              <button type="button" class="tile" [attr.aria-pressed]="scholarship() === 'custom'" (click)="pickScholarship('custom')">
+                <b>Other / Custom</b><span>Enter name and %</span>
+              </button>
             </div>
+            @if (chosenScholarship()?.requirements; as req) { <p class="k-hint">Requirements: {{ req }}</p> }
             @if (scholarship() === 'custom') {
-              <div class="k-field">
-                <label for="n-cn">Scholarship / grant name</label>
-                <input id="n-cn" class="k-input" [value]="customName()" (input)="setCustomName(v($event))" placeholder="e.g. Mayor’s Scholarship" />
+              <div class="grid">
+                <div class="k-field">
+                  <label for="n-cn">Scholarship / grant name</label>
+                  <input id="n-cn" class="k-input" [value]="customName()" (input)="setCustomName(v($event))" placeholder="e.g. Mayor’s Scholarship" />
+                </div>
+                <div class="k-field">
+                  <label for="n-pct">Discount on tuition (%)</label>
+                  <input id="n-pct" class="k-input" type="number" min="0" max="100" step="0.5" [value]="pct()" (input)="setPct(v($event))" />
+                </div>
               </div>
+            } @else if (scholarship() !== 'none') {
+              <p class="k-hint">Discount: <b>{{ pct() }}%</b> (set in Setup, Scholarships).</p>
             }
-            <div class="k-field pct">
-              <label for="n-pct">Discount percentage (%)</label>
-              <input id="n-pct" class="k-input" type="number" min="0" max="100" step="0.5" [value]="pct()" (input)="setPct(v($event))" />
-              <span class="k-hint">Set by the scholarship type. You can override it.</span>
-            </div>
             <p class="k-hint">
-              @if (pct() === 100) {
-                Waives all {{ sel().lec }} lecture units. NSTP ({{ sel().nstp }} units) is still billed in full.
-              } @else {
-                Applies to all {{ sel().lec + sel().nstp }} lecture units.
-              }
+              The tuition fee discount applies to the {{ sel().lec }} lecture units. NSTP ({{ sel().nstp }} units) is always billed in full.
               Lab and miscellaneous fees are never discounted.
             </p>
           </section>
@@ -143,13 +150,26 @@
             <h2 id="n5" class="k-h2">Assessment summary</h2>
             @if (quote(); as q) {
               <dl>
-                <div><dt>Tuition ({{ q.units.lec + q.units.nstp }} units)</dt><dd>{{ peso(q.raw_tuition) }}</dd></div>
-                @if (q.discount > 0) { <div class="disc"><dt>Discount @if (discountName()) { ({{ discountName() }}) }</dt><dd>- {{ peso(q.discount) }}</dd></div> }
+                <div><dt>Tuition, lecture ({{ q.units.lec }} units)</dt><dd>{{ peso(q.lec_tuition) }}</dd></div>
+                @if (q.units.nstp) { <div><dt>Tuition, NSTP ({{ q.units.nstp }} units)</dt><dd>{{ peso(q.nstp_tuition) }}</dd></div> }
+                @if (q.discount > 0) { <div class="disc"><dt>Tuition fee discount ({{ q.scholarship.name }}, {{ q.scholarship.percent }}%)</dt><dd>- {{ peso(q.discount) }}</dd></div> }
                 <div><dt>Laboratory ({{ q.units.lab_subjects }} subject(s))</dt><dd>{{ peso(q.lab_fee) }}</dd></div>
                 @if (q.entrepreneurship_fee > 0) { <div><dt>Entrepreneurship fee</dt><dd>{{ peso(q.entrepreneurship_fee) }}</dd></div> }
                 <div><dt>Miscellaneous fees</dt><dd>{{ peso(q.misc) }}</dd></div>
                 <div class="tot"><dt>Total</dt><dd>{{ peso(q.total) }}</dd></div>
               </dl>
+              <h3 class="k-label">Unit breakdown</h3>
+              <div class="tbl-scroll">
+                <table class="tbl units">
+                  <thead><tr><th>Code</th><th class="r">Lec</th><th class="r">Lab</th><th class="r">Total</th><th class="r">Amount</th></tr></thead>
+                  <tbody>
+                    @for (l of q.subjects; track l.id) {
+                      <tr><td class="mono" [title]="l.name">{{ l.code }}</td><td class="r">{{ l.lec_units }}</td><td class="r">{{ l.lab_units }}</td><td class="r">{{ l.total_units }}</td><td class="r">{{ peso(l.amount) }}</td></tr>
+                    }
+                  </tbody>
+                  <tfoot><tr><th>Total</th><td class="r">{{ q.units.lec + q.units.nstp }}</td><td class="r">{{ q.units.lab }}</td><td class="r"><b>{{ q.units.total }}</b></td><td></td></tr></tfoot>
+                </table>
+              </div>
               <h3 class="k-label">Payment schedule</h3>
               <ul class="split">
                 @for (t of q.terms; track t.term_name) { <li><span>{{ t.term_name }}</span><b>{{ peso(t.amount) }}</b></li> }

@@ -42,6 +42,12 @@ export class AccountingStudents {
   me = signal<any>(null);
   list = signal<any>(null);
   one = signal<any>(null);
+  ledgerTotal = computed(() => {
+    const rows: { debit: number; credit: number }[] = this.one()?.ledger ?? [];
+    return { dr: rows.reduce((a, r) => a + r.debit, 0), cr: rows.reduce((a, r) => a + r.credit, 0) };
+  });
+  /** Ledger figure: 2 decimals, walang peso sign (naka-align sa ledger font). */
+  fig = (v: number) => (v ?? 0).toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   preview = signal<any>(null);
   msg = signal('');
   ok = signal(true);

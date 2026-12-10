@@ -59,3 +59,12 @@
 .pager div { display: flex; gap: .5rem; }
 .filters { display: flex; flex-wrap: wrap; gap: .75rem; align-items: center; }
 .filters .k-select { width: auto; flex: 1 1 12rem; max-width: 20rem; }
+/* Ledger format: monospace figures, debit / credit / balance columns */
+.gl-scroll { overflow-x: auto; }
+.gl { width: 100%; border-collapse: collapse; font-size: .875rem; }
+.gl th, .gl td { padding: .5rem .625rem; border-bottom: 1px solid var(--line); text-align: left; white-space: nowrap; }
+.gl thead th { border-bottom: 2px solid var(--ink); font-size: .75rem; text-transform: uppercase; letter-spacing: .04em; color: var(--muted-foreground); }
+.gl td { font-family: "Courier New", Courier, ui-monospace, monospace; color: var(--ink); }
+.gl td:nth-child(2) { font-family: inherit; white-space: normal; }
+.gl .r { text-align: right; }
+.gl tfoot th, .gl tfoot td { font-weight: 700; border-top: 1px solid var(--ink); border-bottom: 3px double var(--ink); }

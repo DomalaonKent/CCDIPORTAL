@@ -47,3 +47,5 @@
 .split li { display: flex; justify-content: space-between; gap: 1rem; color: #44516b; font-variant-numeric: tabular-nums; }
 .split .tot { margin-top: .25rem; padding-top: .5rem; border-top: 1px solid var(--line); color: var(--ink); }
 .actions { display: flex; flex-wrap: wrap; gap: .5rem; justify-content: flex-end; }
+.units { font-size: .8125rem; margin-bottom: .75rem; }
+.units tfoot th, .units tfoot td { border-top: 2px solid var(--line); font-weight: 700; }

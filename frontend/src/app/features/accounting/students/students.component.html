@@ -80,6 +80,28 @@
         </section>
       }
 
+      <section class="k-box pane" aria-labelledby="bk-h">
+        <h2 id="bk-h" class="k-h2">Student ledger <span class="k-hint">Posted entries, debit and credit with running balance</span></h2>
+        @if (x.ledger?.length) {
+          <div class="gl-scroll">
+            <table class="gl">
+              <thead><tr><th scope="col">Date</th><th scope="col">Particulars</th><th scope="col">OR / Ref.</th><th scope="col" class="r">Debit</th><th scope="col" class="r">Credit</th><th scope="col" class="r">Balance</th></tr></thead>
+              <tbody>
+                @for (l of x.ledger; track l.id) {
+                  <tr>
+                    <td>{{ l.date }}</td><td>{{ l.particulars }}</td><td>{{ l.ref }}</td>
+                    <td class="r">{{ l.debit ? fig(l.debit) : '' }}</td>
+                    <td class="r">{{ l.credit ? fig(l.credit) : '' }}</td>
+                    <td class="r">{{ fig(l.balance) }}</td>
+                  </tr>
+                }
+              </tbody>
+              <tfoot><tr><th scope="row" colspan="3">Totals</th><td class="r">{{ fig(ledgerTotal().dr) }}</td><td class="r">{{ fig(ledgerTotal().cr) }}</td><td class="r">{{ fig(ledgerTotal().dr - ledgerTotal().cr) }}</td></tr></tfoot>
+            </table>
+          </div>
+        } @else { <p class="none">No posted entries yet.</p> }
+      </section>
+
       <section class="k-box pane" aria-labelledby="lg-h">
         <h2 id="lg-h" class="k-h2">Transaction history</h2>
         @if (x.transactions.length) {
@@ -90,7 +112,7 @@
                 <span class="lt"><b>{{ t.description }}</b><small>{{ t.or_number ? 'OR ' + t.or_number : 'Ref ' + t.reference }}</small></span>
                 <span class="la" [class.ok]="t.kind === 'payment'">{{ t.kind === 'payment' ? '+' : '' }}{{ peso(t.amount) }}</span>
                 @if (t.kind === 'charge') { <span class="k-chip">Charge</span> } @else { <span class="k-chip" [class]="chip(txStatus[t.status]?.cls)">{{ txStatus[t.status]?.label }}</span> }
-                @if (t.kind === 'payment' && t.status === 'paid') { <app-pdf [path]="'receipt/' + t.id" label="Receipt" /> }
+                @if (t.kind === 'payment' && t.status === 'paid') { <app-pdf [path]="'receipt/' + t.id" label="Receipt" [view]="true" /> }
               </li>
             }
           </ul>

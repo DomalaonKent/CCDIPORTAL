@@ -10,12 +10,14 @@
           </div>
           <div class="actions">
             <span [class]="'badge ' + r.status">{{ r.status_label }}</span>
+            @if (r.status === 'approved') { <app-pdf [path]="'registration/' + r.id" label="Approval slip" [view]="true" /> }
             @if (isOpen()) {
               @if (r.status === 'pending') { <button type="button" class="btn plain" [disabled]="busy()" (click)="revise(r)">Request revision</button> }
               <button type="button" class="btn reject" [disabled]="busy()" (click)="showReject.set(true)">
                 <app-icon name="circle-x" [size]="16" /> Reject
               </button>
-              <button type="button" class="btn approve" [disabled]="busy()" (click)="approve()">
+              <button type="button" class="btn approve" [disabled]="busy() || !isAccounting() || !allChecked()" (click)="approve()"
+                [title]="!isAccounting() ? 'Only Accounting can approve accounts' : (!allChecked() ? 'Complete the verification checklist first' : '')">
                 @if (busy()) { <app-icon name="loader" [size]="16" /> } @else { <app-icon name="circle-check" [size]="16" /> }
                 Approve
               </button>
@@ -29,6 +31,34 @@
         }
 
         <div class="grid">
+          <section class="card photo-card">
+            <h2>2x2 Photo</h2>
+            @if (photoUrl()) { <img class="photo" [src]="photoUrl()" [alt]="'2x2 photo of ' + name(r)" width="144" height="144" /> }
+            @else { <p class="muted">{{ r.has_photo ? 'Loading photo…' : 'No photo uploaded. Request a revision.' }}</p> }
+          </section>
+
+          <section class="card">
+            <h2>Account Verification</h2>
+            @if (r.verification; as v) {
+              <ul class="checks done">
+                @for (c of checkList; track c[0]) { <li>{{ v.checks[c[0]] ? '✔' : '✘' }} {{ c[1] }}</li> }
+              </ul>
+              @if (v.remarks) { <p class="muted">Remarks: {{ v.remarks }}</p> }
+              <p class="muted">Verified and approved by <b>{{ v.verified_by }}</b>, {{ v.verified_at | date: 'MMM d, y, h:mm a' }}</p>
+            } @else if (isOpen()) {
+              @if (!isAccounting()) { <p class="muted">Only Accounting can verify and approve student accounts.</p> }
+              <fieldset class="checks" [disabled]="!isAccounting()">
+                <legend class="sr-only">Verification checklist</legend>
+                @for (c of checkList; track c[0]) {
+                  <label><input type="checkbox" [checked]="checks()[c[0]]" (change)="toggleCheck(c[0])" /> {{ c[1] }}</label>
+                }
+                <label class="rm">Remarks (optional)
+                  <textarea class="ui-input area" rows="2" [value]="remarks()" (input)="remarks.set($any($event.target).value)"></textarea>
+                </label>
+              </fieldset>
+            } @else { <p class="muted">Not verified.</p> }
+          </section>
+
           <section class="card">
             <h2>Personal Information</h2>
             <dl>
@@ -66,6 +96,12 @@
           <section class="card">
             <h2>Documents</h2>
             <div class="docs">
+              <button type="button" class="doc" [disabled]="!r.has_white_form" (click)="openDoc('white_form')">
+                <app-icon name="upload" [size]="16" /> {{ r.has_white_form ? 'View scanned white form' : 'No white form uploaded' }}
+              </button>
+              <button type="button" class="doc" [disabled]="!r.has_photo" (click)="openDoc('photo')">
+                <app-icon name="upload" [size]="16" /> {{ r.has_photo ? 'View 2x2 photo' : 'No photo uploaded' }}
+              </button>
               <button type="button" class="doc" [disabled]="!r.has_valid_id" (click)="openDoc('valid_id')">
                 <app-icon name="upload" [size]="16" /> {{ r.has_valid_id ? 'View valid ID' : 'No valid ID uploaded' }}
               </button>

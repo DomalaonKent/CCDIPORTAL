@@ -11,6 +11,8 @@ import { RegistrationService } from '../services/registration.service';
 const STEP1 = ['last_name', 'first_name', 'birthdate', 'contact_number', 'email', 'gender', 'civil_status', 'middle_name', 'suffix'];
 const STEP2 = ['course', 'year_level', 'semester', 'school_year', 'student_type', 'address_barangay', 'address_city', 'address_province'];
 
+type DocKey = 'valid_id' | 'proof_of_enrollment' | 'photo' | 'white_form';
+
 @Component({
   selector: 'app-register',
   imports: [ReactiveFormsModule, RouterLink, AuthLayout, Icon],
@@ -49,7 +51,10 @@ export class Register {
   generalError = signal('');
   validIdName = signal('');
   proofName = signal('');
-  private files: { valid_id: File | null; proof_of_enrollment: File | null } = { valid_id: null, proof_of_enrollment: null };
+  photoName = signal('');
+  whiteFormName = signal('');
+  photoPreview = signal('');
+  private files: Record<DocKey, File | null> = { valid_id: null, proof_of_enrollment: null, photo: null, white_form: null };
 
   form = this.fb.nonNullable.group({
     last_name: '', first_name: '', middle_name: '', suffix: '', gender: '', birthdate: '',
@@ -111,11 +116,15 @@ export class Register {
     }
   }
 
-  pickFile(event: Event, key: 'valid_id' | 'proof_of_enrollment'): void {
+  pickFile(event: Event, key: DocKey): void {
     const file = (event.target as HTMLInputElement).files?.[0] ?? null;
     if (!file) return;
     this.files[key] = file;
-    (key === 'valid_id' ? this.validIdName : this.proofName).set(file.name);
+    ({ valid_id: this.validIdName, proof_of_enrollment: this.proofName, photo: this.photoName, white_form: this.whiteFormName })[key].set(file.name);
+    if (key === 'photo') {
+      if (this.photoPreview()) URL.revokeObjectURL(this.photoPreview());
+      this.photoPreview.set(URL.createObjectURL(file));
+    }
   }
 
   submit(): void {
@@ -127,6 +136,8 @@ export class Register {
     for (const [key, value] of Object.entries(this.form.getRawValue())) data.append(key, value);
     if (this.files.valid_id) data.append('valid_id', this.files.valid_id);
     if (this.files.proof_of_enrollment) data.append('proof_of_enrollment', this.files.proof_of_enrollment);
+    if (this.files.photo) data.append('photo', this.files.photo);
+    if (this.files.white_form) data.append('white_form', this.files.white_form);
 
     this.api.submit(data).subscribe({
       next: (res) => this.router.navigate(['/registration/status', res.tracking_token]),

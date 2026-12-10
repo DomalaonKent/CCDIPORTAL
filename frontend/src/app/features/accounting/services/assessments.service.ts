@@ -8,9 +8,20 @@ export interface AssessmentOptions {
   tuition_per_unit: number; lab_fee_per_subject: number; entrepreneurship_fee: number;
   misc_items: { name: string; amount: number }[]; misc_total: number;
 }
+export interface Scholarship {
+  id: number; code: string; name: string; sponsor: string | null; discount_percent: number; requirements: string | null;
+  is_active: boolean; scholars: number;
+}
+export interface QuoteLine {
+  id: number; code: string; name: string; lec_units: number; lab_units: number; total_units: number; is_nstp: boolean;
+  tuition: number; discount: number; lab: number; amount: number;
+}
 export interface Quote {
-  raw_tuition: number; tuition: number; discount: number; lab_fee: number; entrepreneurship_fee: number; misc: number; total: number;
-  units: { lec: number; nstp: number; lab_subjects: number };
+  raw_tuition: number; lec_tuition: number; nstp_tuition: number; tuition: number; discount: number;
+  scholarship: { id: number | null; name: string | null; percent: number };
+  lab_fee: number; entrepreneurship_fee: number; misc: number; total: number;
+  units: { lec: number; nstp: number; lab: number; total: number; billable: number; lab_subjects: number; subjects: number };
+  subjects: QuoteLine[];
   terms: { term_name: string; percentage: number; amount: number }[];
   assessment_id?: number;
 }
@@ -26,6 +37,11 @@ export class AssessmentsService {
   private url = `${API_URL}/accounting`;
 
   me() { return this.http.get<{ can_assess: boolean }>(`${this.url}/me`); }
+  scholarships(all = false) { return this.http.get<Scholarship[]>(`${this.url}/scholarships`, { params: { all } }); }
+  saveScholarship(body: object, id?: number) {
+    return id ? this.http.put(`${this.url}/scholarships/${id}`, body) : this.http.post(`${this.url}/scholarships`, body);
+  }
+  setScholarshipActive(id: number, is_active: boolean) { return this.http.post(`${this.url}/scholarships/${id}/active`, { is_active }); }
   list(q: string, status: string, page: number) {
     return this.http.get<AssessmentPage>(`${this.url}/assessments`, { params: { q, status, page } });
   }

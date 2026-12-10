@@ -29,3 +29,12 @@
 .row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .75rem; padding-top: .75rem; border-top: 1px solid var(--line); font-size: .9375rem; }
 .bulk { display: grid; grid-template-columns: repeat(3, minmax(0, 12rem)) auto; gap: 1rem; align-items: end; padding-top: .75rem; border-top: 1px solid var(--line); }
 @media (max-width: 800px) { .bulk { grid-template-columns: 1fr; } }
+.ph { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .75rem; }
+.scroll { overflow-x: auto; }
+.rtbl { width: 100%; border-collapse: collapse; font-size: .875rem; }
+.rtbl caption { text-align: left; padding-bottom: .375rem; }
+.rtbl th { padding: .5rem .625rem; text-align: left; font-size: .75rem; font-weight: 600; color: var(--muted-foreground); border-bottom: 1px solid var(--line); white-space: nowrap; }
+.rtbl td { padding: .5rem .625rem; border-bottom: 1px solid var(--line); }
+.rtbl .r { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.rtbl tfoot th, .rtbl tfoot td { font-weight: 700; border-top: 2px solid var(--line); }
+.rtbl .bad, .k-hint .bad { color: var(--bad); }

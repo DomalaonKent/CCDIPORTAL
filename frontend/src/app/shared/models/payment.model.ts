@@ -2,6 +2,8 @@ import { Observable } from 'rxjs';
 
 export type TxStatus = 'pending' | 'awaiting_proof' | 'awaiting_approval' | 'paid' | 'failed' | 'cancelled';
 
+export interface AccountSubject { code: string; name: string; lec_units: number; lab_units: number; total_units: number; amount: number }
+
 export interface Tx {
   id: number;
   reference: string;
@@ -47,7 +49,7 @@ export interface AccountData {
     total_assessment: number; fee_breakdown: Record<string, unknown>[]; created_at: string;
   } | null;
   paymentTerms: PaymentTerm[];
-  subjects: { code: string; name: string; lec_units: number; lab_units: number; amount: number }[];
+  subjects: AccountSubject[];
   pendingPayments: Tx[];
   stats: { total_assessment: number; total_paid: number; paid_count: number; remaining_balance: number; pending_amount: number };
 }

@@ -28,6 +28,7 @@ COURSES = [
 
 STORAGE_DIR = Path(__file__).resolve().parent.parent / "storage" / "registrations"
 ALLOWED_EXT = {".jpg", ".jpeg", ".png", ".pdf"}
+PHOTO_EXT = {".jpg", ".jpeg", ".png"}
 MAX_FILE_BYTES = 5 * 1024 * 1024
 
 STATUS_LABEL = {
@@ -99,12 +100,12 @@ def _new_token() -> str:
     return "-".join("".join(secrets.choice(alphabet) for _ in range(4)) for _ in range(3))
 
 
-async def _save_file(upload: UploadFile | None, folder: Path, field: str) -> str | None:
+async def _save_file(upload: UploadFile | None, folder: Path, field: str, allowed: set[str] = ALLOWED_EXT) -> str | None:
     if upload is None or not upload.filename:
         return None
     ext = Path(upload.filename).suffix.lower()
-    if ext not in ALLOWED_EXT:
-        raise field_error(field, "The file must be a JPG, PNG or PDF.")
+    if ext not in allowed:
+        raise field_error(field, "The file must be a JPG or PNG." if allowed == PHOTO_EXT else "The file must be a JPG, PNG or PDF.")
     data = await upload.read()
     if len(data) > MAX_FILE_BYTES:
         raise field_error(field, "The file may not be greater than 5MB.")
@@ -124,12 +125,19 @@ async def register(
     data: Annotated[RegisterForm, Form()],
     valid_id: UploadFile | None = None,
     proof_of_enrollment: UploadFile | None = None,
+    photo: UploadFile | None = None,
+    white_form: UploadFile | None = None,
     db: Session = Depends(get_db),
 ):
     if data.password != data.password_confirmation:
         raise field_error("password", "The password field confirmation does not match.")
     if data.birthdate >= date.today():
         raise field_error("birthdate", "Birthdate must be in the past.")
+    # Panel: kailangan ng photo at scanned white form para ma-verify ng Accounting
+    if photo is None or not photo.filename:
+        raise field_error("photo", "Please upload your 2x2 ID photo.")
+    if white_form is None or not white_form.filename:
+        raise field_error("white_form", "Please upload the scanned copy of your signed white form.")
 
     existing = db.scalar(
         select(StudentRegistration).where(
@@ -163,6 +171,8 @@ async def register(
         folder = STORAGE_DIR / str(reg.id)
         reg.valid_id_path = await _save_file(valid_id, folder, "valid_id")
         reg.proof_of_enrollment_path = await _save_file(proof_of_enrollment, folder, "proof_of_enrollment")
+        reg.photo_path = await _save_file(photo, folder, "photo", PHOTO_EXT)
+        reg.white_form_path = await _save_file(white_form, folder, "white_form")
         db.commit()
     except Exception:
         db.rollback()
@@ -192,4 +202,35 @@ def registration_status(token: str, db: Session = Depends(get_db)):
         "status_label": STATUS_LABEL.get(reg.status, reg.status),
         "rejection_reason": reg.rejection_reason,
         "revision_notes": reg.revision_notes,
+        "has_photo": bool(reg.photo_path),
+        "has_white_form": bool(reg.white_form_path),
     }
+
+
+@router.post("/registration-status/{token}/documents")
+async def resubmit_documents(
+    token: str,
+    photo: UploadFile | None = None,
+    white_form: UploadFile | None = None,
+    valid_id: UploadFile | None = None,
+    proof_of_enrollment: UploadFile | None = None,
+    db: Session = Depends(get_db),
+):
+    """Kapag 'needs_revision': puwedeng mag-upload ulit ng dokumento gamit ang tracking token, tapos babalik sa pending."""
+    reg = db.scalar(select(StudentRegistration).where(StudentRegistration.tracking_token == token.upper()))
+    if not reg:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Registration not found.")
+    if reg.status != "needs_revision":
+        raise HTTPException(status.HTTP_409_CONFLICT, "Documents can only be re-uploaded when a revision is requested.")
+    folder = STORAGE_DIR / str(reg.id)
+    reg.photo_path = await _save_file(photo, folder, "photo", PHOTO_EXT) or reg.photo_path
+    reg.white_form_path = await _save_file(white_form, folder, "white_form") or reg.white_form_path
+    reg.valid_id_path = await _save_file(valid_id, folder, "valid_id") or reg.valid_id_path
+    reg.proof_of_enrollment_path = await _save_file(proof_of_enrollment, folder, "proof_of_enrollment") or reg.proof_of_enrollment_path
+    if not reg.photo_path:
+        raise field_error("photo", "Please upload your 2x2 ID photo.")
+    if not reg.white_form_path:
+        raise field_error("white_form", "Please upload the scanned copy of your signed white form.")
+    reg.status = "pending"
+    db.commit()
+    return {"ok": True, "status": reg.status}

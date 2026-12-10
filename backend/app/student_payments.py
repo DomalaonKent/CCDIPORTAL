@@ -184,10 +184,10 @@ def my_account(db: Session = Depends(get_db), user: User = Depends(student_only)
     subjects = []
     if a:
         subjects = [
-            {**dict(r), "lec_units": num(r["lec_units"]), "lab_units": num(r["lab_units"]), "amount": num(r["amount"])}
+            {**dict(r), "lec_units": num(r["lec_units"]), "lab_units": num(r["lab_units"]), "total_units": num(r["total_units"]), "amount": num(r["amount"])}
             for r in db.execute(
                 text(
-                    """SELECT s.code, s.name, x.lec_units, x.lab_units, x.amount
+                    """SELECT s.code, s.name, x.lec_units, x.lab_units, x.lec_units + x.lab_units AS total_units, x.amount
                        FROM assessment_subjects x JOIN subjects s ON s.id = x.subject_id
                        WHERE x.assessment_id = :aid ORDER BY s.code"""
                 ),

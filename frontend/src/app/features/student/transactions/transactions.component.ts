@@ -60,7 +60,6 @@ export class StudentTransactions {
     this.api.transaction(id).subscribe({ next: (t) => this.sel.set(t), error: () => this.error.set('Could not open this transaction.') });
   }
   close(): void { this.sel.set(null); }
-  print(): void { window.print(); }
 
   viewProof(id: number): void { openBlobInTab(this.api.proof(id), () => this.actionError.set('Could not open the proof of payment.')); }
 

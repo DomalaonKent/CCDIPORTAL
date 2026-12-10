@@ -57,7 +57,7 @@
                       <td class="r"><b>{{ peso(t.amount) }}</b></td>
                       <td class="c"><span class="badge" [class]="'badge ' + status(t.status).cls">{{ status(t.status).label }}</span></td>
                       <td class="c"><button type="button" class="btn blue-soft sm2" (click)="open(t.id); $event.stopPropagation()">View</button>
-                        @if (t.kind === 'payment' && t.status === 'paid') { <app-pdf [path]="'receipt/' + t.id" label="Resibo" /> }</td>
+                        @if (t.kind === 'payment' && t.status === 'paid') { <app-pdf [path]="'receipt/' + t.id" label="Resibo" [view]="true" /> }</td>
                     </tr>
                   }
                 </tbody>
@@ -134,7 +134,7 @@
                   <label class="btn red"><app-icon name="upload" [size]="15" /> {{ busy() ? 'Uploading…' : 'Upload proof' }}<input type="file" accept=".jpg,.jpeg,.png,.pdf" hidden (change)="upload(t.id, $event)" /></label>
                   <button type="button" class="btn outline-red" [disabled]="busy()" (click)="cancel(t.id)">Cancel payment</button>
                 }
-                @if (t.status === 'paid') { <button type="button" class="btn" (click)="print()">Print receipt</button> }
+                @if (t.status === 'paid') { <app-pdf [path]="'receipt/' + t.id" label="View / print receipt" [view]="true" /> }
               </div>
             </div>
           </div>

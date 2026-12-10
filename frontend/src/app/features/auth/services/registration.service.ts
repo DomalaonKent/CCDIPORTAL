@@ -23,6 +23,8 @@ export interface RegistrationStatus {
   status_label: string;
   rejection_reason: string | null;
   revision_notes: string | null;
+  has_photo: boolean;
+  has_white_form: boolean;
 }
 
 @Injectable({ providedIn: 'root' })
@@ -35,6 +37,10 @@ export class RegistrationService {
 
   submit(data: FormData): Observable<{ tracking_token: string }> {
     return this.http.post<{ tracking_token: string }>(`${API_URL}/auth/register`, data);
+  }
+
+  resubmit(token: string, data: FormData): Observable<{ ok: boolean; status: string }> {
+    return this.http.post<{ ok: boolean; status: string }>(`${API_URL}/auth/registration-status/${encodeURIComponent(token)}/documents`, data);
   }
 
   status(token: string): Observable<RegistrationStatus> {

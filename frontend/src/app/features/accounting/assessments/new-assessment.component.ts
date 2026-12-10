@@ -4,22 +4,7 @@ import { parseApiErrors } from '../../../core/api-errors';
 import { peso } from '../../../core/format';
 import { AppShell } from '../../../shared/components/app-shell/app-shell.component';
 import { Icon } from '../../../shared/components/icon/icon.component';
-import { AssessmentOptions, AssessmentsService, CurriculumSubject, Quote, StudentHit } from '../services/assessments.service';
-
-interface Scholarship { key: string; label: string; note: string; pct: number | null; name: string }
-
-/** Same scholarship / discount types as the old system. The percentage can still be overridden. */
-const SCHOLARSHIPS: Scholarship[] = [
-  { key: 'none', label: 'No Discount', note: 'Full tuition applies', pct: 0, name: '' },
-  { key: 'ched-full', label: 'CHED Full Scholar', note: '100% off tuition', pct: 100, name: 'CHED Full Scholar' },
-  { key: 'ched-half', label: 'CHED Half Scholar', note: '50% off tuition', pct: 50, name: 'CHED Half Scholar' },
-  { key: 'ched-partial', label: 'CHED Partial Scholar', note: '25% off tuition', pct: 25, name: 'CHED Partial Scholar' },
-  { key: 'ccdi-grant', label: 'CCDI Institutional Grant', note: '100% off tuition', pct: 100, name: 'CCDI Institutional Grant' },
-  { key: 'academic', label: 'Academic Excellence Award', note: '50% off tuition', pct: 50, name: 'Academic Excellence Award' },
-  { key: 'faculty', label: 'Faculty / Staff Dependent', note: '100% off tuition', pct: 100, name: 'Faculty / Staff Dependent' },
-  { key: 'sibling', label: 'Sibling Discount', note: '10% off tuition', pct: 10, name: 'Sibling Discount' },
-  { key: 'custom', label: 'Other / Custom', note: 'Enter custom %', pct: null, name: '' },
-];
+import { AssessmentOptions, AssessmentsService, CurriculumSubject, Quote, Scholarship, StudentHit } from '../services/assessments.service';
 
 const defaultSchoolYear = () => { const d = new Date(); const y = d.getFullYear(); return d.getMonth() >= 5 ? `${y}-${y + 1}` : `${y - 1}-${y}`; };
 
@@ -33,7 +18,7 @@ export class NewAssessment {
   private api = inject(AssessmentsService);
   private router = inject(Router);
   readonly peso = peso;
-  readonly scholarships = SCHOLARSHIPS;
+  scholarships = signal<Scholarship[]>([]);
   readonly years = [1, 2, 3, 4];
 
   canAssess = signal<boolean | null>(null);
@@ -51,8 +36,8 @@ export class NewAssessment {
   subjects = signal<CurriculumSubject[]>([]);
   picked = signal<Set<number>>(new Set());
   loadingSubjects = signal(false);
-  // 4. discount
-  scholarship = signal('none');
+  // 4. scholarship: 'none' | 'custom' | scholarship id (galing sa Setup > Scholarships)
+  scholarship = signal<string>('none');
   customName = signal('');
   pct = signal(0);
   // result
@@ -65,11 +50,12 @@ export class NewAssessment {
   private seq = 0;
 
   validSy = computed(() => /^\d{4}-\d{4}$/.test(this.sy()));
+  chosenScholarship = computed(() => this.scholarships().find((s) => String(s.id) === this.scholarship()) ?? null);
   discountName = computed(() => {
     const k = this.scholarship();
     if (k === 'none') return '';
     if (k === 'custom') return this.customName().trim();
-    return SCHOLARSHIPS.find((s) => s.key === k)?.name ?? '';
+    return this.chosenScholarship()?.name ?? '';
   });
   /** Display only. Billing is always computed by the backend. */
   sel = computed(() => {
@@ -79,6 +65,7 @@ export class NewAssessment {
       count: chosen.length,
       lec: chosen.filter((s) => !s.is_nstp).reduce((a, s) => a + s.lec_units, 0),
       nstp: chosen.filter((s) => s.is_nstp).reduce((a, s) => a + s.lec_units, 0),
+      lab: chosen.reduce((a, s) => a + s.lab_units, 0),
       labs: chosen.filter((s) => !s.is_nstp && s.lab_units > 0).length,
     };
   });
@@ -88,6 +75,7 @@ export class NewAssessment {
   constructor() {
     this.api.me().subscribe((m) => this.canAssess.set(m.can_assess));
     this.api.options().subscribe({ next: (o) => this.options.set(o), error: this.fail });
+    this.api.scholarships().subscribe({ next: (r) => this.scholarships.set(r), error: this.fail });
     const id = Number(inject(ActivatedRoute).snapshot.queryParamMap.get('student'));
     if (id) this.api.student(id).subscribe({ next: (r) => this.choose(r.student), error: this.fail });
   }
@@ -139,22 +127,27 @@ export class NewAssessment {
   // ---- discount
   pickScholarship(key: string): void {
     this.scholarship.set(key);
-    const p = SCHOLARSHIPS.find((x) => x.key === key)?.pct;
-    if (p !== null && p !== undefined) this.pct.set(p);
+    if (key === 'none') this.pct.set(0);
+    const sch = this.scholarships().find((x) => String(x.id) === key);
+    if (sch) this.pct.set(sch.discount_percent);
     this.refresh();
   }
   setPct(v: string): void { this.pct.set(Math.min(100, Math.max(0, Number(v) || 0))); this.refresh(); }
-  setCustomName(v: string): void { this.customName.set(v); }
+  setCustomName(v: string): void { this.customName.set(v); this.refresh(); }
 
   // ---- computation (always by the backend: one source of truth)
   private body(save: boolean) {
+    const k = this.scholarship();
+    const custom = k === 'custom';
     return { school_year: this.sy(), semester: this.sem(), year_level: this.year(), subject_ids: [...this.picked()],
-      discount_percent: this.pct(), discount_name: this.discountName(), save };
+      scholarship_id: k !== 'none' && !custom ? Number(k) : null,
+      discount_percent: custom ? this.pct() : 0, discount_name: custom ? this.customName().trim() : '', save };
   }
   refresh(): void {
     clearTimeout(this.quoteTimer);
     const s = this.student();
     if (!s || !this.picked().size || !this.validSy()) { this.quote.set(null); return; }
+    if (this.scholarship() === 'custom' && this.pct() > 0 && !this.customName().trim()) { this.quote.set(null); return; }
     this.quoteTimer = setTimeout(() => {
       const n = ++this.seq;
       this.api.assess(s.id, this.body(false)).subscribe({

@@ -1,4 +1,4 @@
-    <app-auth-layout title="Student Registration" description="Submit your registration for Accounting Department review" [wide]="true">
+<app-auth-layout title="Student Registration" description="Submit your registration for Accounting Department review" [wide]="true">
       <!-- Progress indicator -->
       <div class="progress">
         <div class="progress-top">
@@ -227,6 +227,27 @@
               <p class="muted xs docs-note">Accepted formats: JPG, PNG, PDF. Max 5MB each. These help Accounting verify your identity.</p>
               <div class="grid-gap sm">
                 <div class="field">
+                  <label class="ui-label xs">2x2 ID Photo <span class="req">*</span></label>
+                  <div class="photo-row">
+                    @if (photoPreview()) { <img class="photo-prev" [src]="photoPreview()" alt="Selected 2x2 photo preview" width="72" height="72" /> }
+                    <label class="upload">
+                      <app-icon name="upload" [size]="16" />
+                      <span class="truncate">{{ photoName() || 'Click to upload your 2x2 photo (JPG or PNG, white background)' }}</span>
+                      <input type="file" class="sr-only" accept=".jpg,.jpeg,.png" (change)="pickFile($event, 'photo')" />
+                    </label>
+                  </div>
+                  @if (err('photo')) { <p class="field-error">{{ err('photo') }}</p> }
+                </div>
+                <div class="field">
+                  <label class="ui-label xs">Scanned White Form (signed registration form) <span class="req">*</span></label>
+                  <label class="upload">
+                    <app-icon name="upload" [size]="16" />
+                    <span class="truncate">{{ whiteFormName() || 'Click to upload the scanned copy of your white form' }}</span>
+                    <input type="file" class="sr-only" accept=".jpg,.jpeg,.png,.pdf" (change)="pickFile($event, 'white_form')" />
+                  </label>
+                  @if (err('white_form')) { <p class="field-error">{{ err('white_form') }}</p> }
+                </div>
+                <div class="field">
                   <label class="ui-label xs">Valid ID</label>
                   <label class="upload">
                     <app-icon name="upload" [size]="16" />
@@ -309,4 +330,3 @@
         </div>
       </form>
     </app-auth-layout>
-  

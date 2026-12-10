@@ -4,7 +4,7 @@ import { RouterLink } from '@angular/router';
 import { AppShell } from '../../../shared/components/app-shell/app-shell.component';
 import { Icon } from '../../../shared/components/icon/icon.component';
 import { daysUntil, formatDate, peso } from '../../../core/format';
-import { AccountData, CHANNEL, TERM_STATUS, TX_STATUS, TxPage } from '../../../shared/models/payment.model';
+import { AccountData, AccountSubject, CHANNEL, TERM_STATUS, TX_STATUS, TxPage } from '../../../shared/models/payment.model';
 import { StudentService } from '../services/student.service';
 
 type Tab = 'fees' | 'subjects' | 'history';
@@ -17,6 +17,9 @@ type Tab = 'fees' | 'subjects' | 'history';
   styleUrls: ['../../../shared/styles/dash.scss', '../../../shared/styles/student.scss'],
 })
 export class StudentAccount {
+  /** Kabuuan ng isang column sa subjects table. */
+  units = (rows: AccountSubject[], key: 'lec_units' | 'lab_units' | 'total_units' | 'amount') => Math.round(rows.reduce((a, r) => a + (r[key] ?? 0), 0) * 100) / 100;
+
   private api = inject(StudentService);
   readonly peso = peso;
   readonly date = formatDate;

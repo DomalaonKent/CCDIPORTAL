@@ -1,4 +1,4 @@
-    <div class="page">
+<div class="page">
       <div class="card">
         <div class="header">
           <h1>CCDI Account Portal</h1>
@@ -41,7 +41,18 @@
               <div class="note orange">
                 <p class="note-title">Revision requested:</p>
                 <p>{{ r.revision_notes }}</p>
-                <p class="note-small">Check your email for a link to update your registration.</p>
+                <p class="note-small">Upload the corrected documents below, then submit. Your registration goes back to review.</p>
+              </div>
+              <div class="note resub">
+                <p class="note-title">Update your documents</p>
+                @for (d of docs; track d[0]) {
+                  <label class="rfile">
+                    <span>{{ d[1] }}{{ (d[0] === 'photo' && !r.has_photo) || (d[0] === 'white_form' && !r.has_white_form) ? ' (required)' : '' }}</span>
+                    <input type="file" [accept]="d[0] === 'photo' ? '.jpg,.jpeg,.png' : '.jpg,.jpeg,.png,.pdf'" (change)="pick(d[0], $event)" />
+                  </label>
+                }
+                @if (resubError()) { <p class="note-small err" role="alert">{{ resubError() }}</p> }
+                <button type="button" class="resub-btn" [disabled]="resubBusy()" (click)="resubmit(r.tracking_token)">{{ resubBusy() ? 'Submitting…' : 'Submit documents' }}</button>
               </div>
             }
 
@@ -88,4 +99,3 @@
 
       <p class="copy">© {{ year }} Computer Communication Development Institute</p>
     </div>
-  

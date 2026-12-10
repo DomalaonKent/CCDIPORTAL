@@ -1,0 +1,14 @@
+:host { display: block; }
+.pane { padding: 1.25rem 1.5rem; display: flex; flex-direction: column; gap: .875rem; }
+.form { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .75rem; }
+.form .wide { grid-column: 1 / -1; }
+@media (max-width: 760px) { .form { grid-template-columns: 1fr; } }
+.acts, .row-acts { display: flex; gap: .5rem; justify-content: flex-end; }
+.scroll { overflow-x: auto; }
+.tbl { width: 100%; border-collapse: collapse; font-size: .9375rem; }
+.tbl th { padding: .5rem .75rem; text-align: left; font-size: .8125rem; font-weight: 600; color: var(--muted-foreground); border-bottom: 1px solid var(--line); }
+.tbl td { padding: .625rem .75rem; border-bottom: 1px solid var(--line); vertical-align: top; }
+.tbl .r { text-align: right; font-variant-numeric: tabular-nums; }
+.tbl .req { max-width: 18rem; color: var(--muted-foreground); }
+.tbl tr.off td { opacity: .6; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }

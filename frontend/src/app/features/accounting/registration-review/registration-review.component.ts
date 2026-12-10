@@ -4,11 +4,13 @@ import { Component, computed, inject, signal } from '@angular/core';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { Icon } from '../../../shared/components/icon/icon.component';
 import { AppShell } from '../../../shared/components/app-shell/app-shell.component';
-import { ApprovalService, DocKind, RegDetail } from '../services/approval.service';
+import { AuthService } from '../../../core/auth.service';
+import { PdfButton } from '../../../shared/components/pdf-button.component';
+import { ApprovalService, DocKind, RegDetail, VerifyChecks } from '../services/approval.service';
 
 @Component({
   selector: 'app-registration-review',
-  imports: [DatePipe, RouterLink, Icon, AppShell],
+  imports: [DatePipe, RouterLink, Icon, AppShell, PdfButton],
   templateUrl: './registration-review.component.html',
   styleUrls: ['./registration-review.component.scss'],
 })
@@ -25,6 +27,19 @@ export class RegistrationReview {
   showReject = signal(false);
   reason = signal('');
   rejectError = signal('');
+  photoUrl = signal('');
+  checks = signal<VerifyChecks>({ identity_verified: false, photo_matches: false, white_form_verified: false, documents_complete: false });
+  remarks = signal('');
+  readonly checkList: [keyof VerifyChecks, string][] = [
+    ['identity_verified', 'Identity checked against the valid ID'],
+    ['photo_matches', '2x2 photo is clear and matches the applicant'],
+    ['white_form_verified', 'Scanned white form is complete and signed'],
+    ['documents_complete', 'All required documents are complete'],
+  ];
+  /** Panel: Accounting lang ang nag-a-approve ng account. */
+  private auth = inject(AuthService);
+  isAccounting = computed(() => this.auth.user()?.role === 'accounting');
+  allChecked = computed(() => Object.values(this.checks()).every(Boolean));
 
   name = (r: RegDetail) => [r.first_name, r.middle_name, r.last_name, r.suffix].filter(Boolean).join(' ');
   address = (r: RegDetail) =>
@@ -34,7 +49,10 @@ export class RegistrationReview {
 
   constructor() {
     this.api.get(this.id).subscribe({
-      next: (r) => this.reg.set(r),
+      next: (r) => {
+        this.reg.set(r);
+        if (r.has_photo) this.api.document(r.id, 'photo').subscribe({ next: (b) => this.photoUrl.set(URL.createObjectURL(b)), error: () => {} });
+      },
       error: (e: HttpErrorResponse) => this.error.set(e.status === 404 ? 'Registration not found.' : 'Could not load this registration.'),
     });
   }
@@ -48,10 +66,12 @@ export class RegistrationReview {
 
   approve(): void {
     const r = this.reg();
-    if (!r || !confirm(`Approve the registration for ${this.name(r)}?\n\nThis will create their student account immediately.`)) return;
+    if (!r) return;
+    if (!this.allChecked()) { this.actionError.set('Complete every verification check before approving.'); return; }
+    if (!confirm(`Approve the registration for ${this.name(r)}?\n\nThis will create their student account immediately.`)) return;
     this.busy.set(true);
     this.actionError.set('');
-    this.api.approve(r.id).subscribe({
+    this.api.approve(r.id, this.checks(), this.remarks().trim()).subscribe({
       next: (res) =>
         this.router.navigate(['/registrations'], {
           state: { flash: `Approved. Student number ${res.student_number} created for ${this.name(r)}.` },
@@ -62,6 +82,8 @@ export class RegistrationReview {
       },
     });
   }
+
+  toggleCheck(k: keyof VerifyChecks): void { this.checks.update((c) => ({ ...c, [k]: !c[k] })); }
 
   revise(r: { id: number }): void {
     const notes = prompt('Ano ang kailangang ayusin ng student? (makikita niya ito)')?.trim();

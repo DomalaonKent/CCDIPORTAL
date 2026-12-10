@@ -63,6 +63,7 @@ export class AppShell {
           { label: 'Notifications', icon: 'bell', link: '/accounting/notifications' },
           { label: 'Setup', icon: 'sliders', children: [
             { label: 'Fee Settings', link: '/accounting/fees' },
+            { label: 'Scholarships', link: '/accounting/scholarships' },
             { label: 'Curriculum Presets', link: '/accounting/curriculum-presets' },
             { label: 'Subjects', link: '/accounting/subjects' },
           ] },

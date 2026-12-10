@@ -5,7 +5,8 @@ import { API_URL } from '../../../core/config';
 
 export type RegStatus = 'pending' | 'approved' | 'rejected' | 'needs_revision';
 export type RegFilter = RegStatus | 'all';
-export type DocKind = 'valid_id' | 'proof_of_enrollment';
+export type DocKind = 'valid_id' | 'proof_of_enrollment' | 'photo' | 'white_form';
+export interface VerifyChecks { identity_verified: boolean; photo_matches: boolean; white_form_verified: boolean; documents_complete: boolean }
 
 export interface RegItem {
   id: number;
@@ -59,6 +60,9 @@ export interface RegDetail {
   emergency_contact: string | null;
   has_valid_id: boolean;
   has_proof_of_enrollment: boolean;
+  has_photo: boolean;
+  has_white_form: boolean;
+  verification: { checks: VerifyChecks; remarks: string | null; verified_by: string; verified_at: string } | null;
   status: RegStatus;
   status_label: string;
   submitted_at: string;
@@ -83,8 +87,8 @@ export class ApprovalService {
     return this.http.get<RegDetail>(`${this.base}/${id}`);
   }
 
-  approve(id: number): Observable<{ ok: boolean; student_number: string; email: string }> {
-    return this.http.post<{ ok: boolean; student_number: string; email: string }>(`${this.base}/${id}/approve`, {});
+  approve(id: number, checks: VerifyChecks, remarks: string): Observable<{ ok: boolean; student_number: string; email: string }> {
+    return this.http.post<{ ok: boolean; student_number: string; email: string }>(`${this.base}/${id}/approve`, { checks, remarks });
   }
 
   reject(id: number, reason: string): Observable<{ ok: boolean }> {
