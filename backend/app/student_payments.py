@@ -6,13 +6,15 @@ Flow (kapareho ng lumang system):
   accounting reject  ->  failed (malaya na ulit ang term para makapag-submit ang student)
 """
 import json
+import mimetypes
 import uuid
 from datetime import date, datetime, timezone
 from decimal import Decimal
 from pathlib import Path
+from urllib.parse import quote
 
 from fastapi import APIRouter, BackgroundTasks, Depends, File, Form, HTTPException, Query, UploadFile, status
-from fastapi.responses import FileResponse
+from fastapi.responses import Response
 from pydantic import BaseModel, Field
 from sqlalchemy import text
 from sqlalchemy.orm import Session
@@ -126,7 +128,8 @@ TX_COLS = """t.id, t.reference, t.or_number, t.kind::text AS kind, t.category, t
              t.status::text AS status, t.payment_channel, t.meta, t.created_at, t.paid_at"""
 
 
-async def _save_proof(upload: UploadFile, student_id: int) -> tuple[str, str]:
+async def _save_proof(db: Session, upload: UploadFile, student_id: int) -> tuple[str, str]:
+    """Sa database sinasave ang resibo: nabubura ang files sa Render free kapag nag-redeploy o nag-sleep."""
     ext = Path(upload.filename or "").suffix.lower()
     if ext not in ALLOWED_EXT:
         raise field_error("proof", "The proof must be a JPG, PNG or PDF.")
@@ -135,21 +138,28 @@ async def _save_proof(upload: UploadFile, student_id: int) -> tuple[str, str]:
         raise field_error("proof", "The file is empty.")
     if len(data) > MAX_FILE_BYTES:
         raise field_error("proof", "The file may not be greater than 5MB.")
-    folder = PROOF_DIR / str(student_id)
-    folder.mkdir(parents=True, exist_ok=True)
-    name = f"proof-{uuid.uuid4().hex}{ext}"
-    (folder / name).write_bytes(data)
-    return str(Path("payments") / str(student_id) / name), upload.filename or name
+    path = f"payments/{student_id}/proof-{uuid.uuid4().hex}{ext}"
+    db.execute(text("INSERT INTO payment_proofs (path, content) VALUES (:p, :c)"), {"p": path, "c": data})
+    return path, upload.filename or Path(path).name
 
 
-def _proof_file(meta: dict) -> FileResponse:
+def _proof_file(db: Session, meta: dict) -> Response:
     rel = (meta or {}).get("proof_path")
     if not rel:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "No proof of payment uploaded.")
-    path = (STORAGE_ROOT / rel).resolve()
-    if PROOF_DIR.resolve() not in path.parents or not path.is_file():  # iwas path traversal
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "File not found.")
-    return FileResponse(path, filename=meta.get("proof_name") or path.name)
+    rel = rel.replace("\\", "/")  # lumang path na galing Windows
+    data = db.execute(text("SELECT content FROM payment_proofs WHERE path = :p"), {"p": rel}).scalar()
+    if data is None:
+        path = (STORAGE_ROOT / rel).resolve()  # mga lumang upload na nasa disk pa
+        if PROOF_DIR.resolve() not in path.parents or not path.is_file():
+            raise HTTPException(status.HTTP_404_NOT_FOUND, "File not found. Please upload the proof again.")
+        data = path.read_bytes()
+    name = meta.get("proof_name") or Path(rel).name
+    return Response(
+        content=bytes(data),
+        media_type=mimetypes.guess_type(rel)[0] or "application/octet-stream",
+        headers={"Content-Disposition": f"inline; filename*=UTF-8''{quote(name)}"},
+    )
 
 
 def _open_payments(db: Session, sid: int):
@@ -367,7 +377,7 @@ async def submit_payment(
 
     proof_path = proof_name = None
     if proof is not None and proof.filename:
-        proof_path, proof_name = await _save_proof(proof, me["id"])
+        proof_path, proof_name = await _save_proof(db, proof, me["id"])
 
     meta = {
         "selected_term_id": term["id"], "selected_term_name": term["term_name"], "bank_reference": ref,
@@ -405,7 +415,7 @@ async def upload_proof(tx_id: int, proof: UploadFile = File(...), db: Session = 
     r = _own_tx(db, me, tx_id, lock=True)
     if r["kind"] != "payment" or r["status"] != "awaiting_proof":
         raise HTTPException(status.HTTP_409_CONFLICT, "This payment is not waiting for a proof of payment.")
-    path, name = await _save_proof(proof, me["id"])
+    path, name = await _save_proof(db, proof, me["id"])
     db.execute(
         text(
             """UPDATE transactions SET status = 'awaiting_approval',
@@ -430,7 +440,7 @@ def cancel_payment(tx_id: int, db: Session = Depends(get_db), user: User = Depen
 
 @router.get("/payments/{tx_id}/proof")
 def my_proof(tx_id: int, db: Session = Depends(get_db), user: User = Depends(student_only)):
-    return _proof_file(_own_tx(db, _me(db, user), tx_id)["meta"])
+    return _proof_file(db, _own_tx(db, _me(db, user), tx_id)["meta"])
 
 
 # ============================================================ ACCOUNTING
@@ -526,7 +536,7 @@ def payment_proof(tx_id: int, db: Session = Depends(get_db), _: User = Depends(v
     meta = db.execute(text("SELECT meta FROM transactions WHERE id = :id AND kind = 'payment'"), {"id": tx_id}).scalar()
     if meta is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Payment not found.")
-    return _proof_file(meta)
+    return _proof_file(db, meta)
 
 
 def _lock_open_payment(db: Session, tx_id: int):
@@ -612,7 +622,7 @@ def approve_payment(tx_id: int, tasks: BackgroundTasks, db: Session = Depends(ge
 def reject_payment(tx_id: int, body: RejectIn, tasks: BackgroundTasks, db: Session = Depends(get_db), user: User = Depends(cashier)):
     tx = _lock_open_payment(db, tx_id)
     db.execute(
-        text("UPDATE transactions SET status = 'failed'', recorded_by = :uid, meta = meta || CAST(:m AS jsonb) WHERE id = :id"),
+        text("UPDATE transactions SET status = 'failed', recorded_by = :uid, meta = meta || CAST(:m AS jsonb) WHERE id = :id"),
         {"id": tx_id, "uid": user.id, "m": json.dumps({"rejection_reason": body.reason.strip(), "rejected_by": user.full_name})},
     )
     notify_student(
