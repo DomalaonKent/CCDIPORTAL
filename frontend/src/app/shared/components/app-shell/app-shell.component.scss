@@ -1,10 +1,9 @@
-:host { display: block; min-height: 100vh; background: #0c1737; }
+:host { display: block; min-height: 100vh; background: var(--nav, #0c1737); }
 .shell { display: grid; grid-template-columns: 17rem minmax(0, 1fr); min-height: 100vh; }
-.shell.closed { grid-template-columns: 0 minmax(0, 1fr); }
+.shell.closed { grid-template-columns: 4.5rem minmax(0, 1fr); }
 
 /* ---------- sidebar ---------- */
 aside { position: sticky; top: 0; height: 100vh; overflow: hidden; display: flex; flex-direction: column; padding: 1.25rem .75rem 1rem; color: #cdd6ee; }
-.closed aside { visibility: hidden; padding: 0; }
 .brand { display: flex; align-items: center; gap: .625rem; padding: 0 .5rem; margin-bottom: 1.5rem; color: #fff; text-decoration: none; font-weight: 700; font-size: .9375rem; letter-spacing: -.01em; }
 .box { display: grid; place-items: center; flex: none; width: 2.5rem; height: 2.5rem; border-radius: .75rem; background: #fff; }
 .box img { width: 1.5rem; height: 1.5rem; object-fit: contain; }
@@ -19,22 +18,20 @@ aside nav .off i { margin-left: auto; font-style: normal; font-size: .6875rem; f
 
 .user { position: relative; margin-top: .75rem; padding-top: .75rem; border-top: 1px solid rgb(255 255 255 / .1); }
 .who { display: flex; align-items: center; gap: .75rem; width: 100%; padding: .5rem; border: 0; border-radius: .75rem; background: none; color: #fff; font: inherit; text-align: left; cursor: pointer; }
-.who:hover { background: rgb(255 255 255 / .07); }
 .avatar { display: grid; place-items: center; flex: none; width: 2.25rem; height: 2.25rem; border-radius: .625rem; background: #fff; color: #0c1737; font-size: .8125rem; font-weight: 700; }
 .meta { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 .meta b { font-size: .875rem; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .meta small { font-size: .75rem; color: #8b98bd; }
-.pop { position: absolute; left: .25rem; right: .25rem; bottom: 100%; margin-bottom: .5rem; padding: .375rem; border-radius: .75rem; background: #fff; box-shadow: 0 10px 30px rgb(0 0 0 / .3); }
-.pop a, .pop button { display: flex; align-items: center; gap: .625rem; width: 100%; padding: .5rem .625rem; border: 0; border-radius: .5rem; background: none; color: #14213d; font: inherit; font-size: .875rem; text-decoration: none; cursor: pointer; text-align: left; }
-.pop a:hover, .pop button:hover { background: #f1f4fa; }
 
 /* ---------- content panel ---------- */
 .panel { margin: .75rem .75rem .75rem 0; min-width: 0; min-height: calc(100vh - 1.5rem); background: var(--background); border-radius: 1.25rem; overflow: hidden; }
-.closed .panel { margin-left: .75rem; }
+
+.closed .panel { margin-left: 0; }
 .top { display: flex; align-items: center; height: 3.75rem; padding: 0 1rem; background: #fff; border-bottom: 1px solid var(--border); }
 .toggle { display: grid; place-items: center; width: 2.25rem; height: 2.25rem; border: 0; border-radius: .5rem; background: none; color: #374151; cursor: pointer; }
 .toggle:hover { background: var(--muted); }
-main { padding: 1.5rem 1.75rem 2.5rem; min-width: 0; }
+/* Naka-gitna ang laman: 72rem na content + 1.75rem na padding magkabila */
+main { width: 100%; max-width: 75.5rem; margin: 0 auto; padding: 1.5rem 1.75rem 2.5rem; min-width: 0; }
 .crumbs { display: flex; align-items: center; gap: .375rem; margin-bottom: 1.25rem; font-size: .875rem; color: var(--muted-foreground); }
 .crumbs span:last-child { color: var(--foreground); font-weight: 500; }
 .scrim { display: none; }
@@ -51,7 +48,7 @@ aside nav .sublist a { padding: .5rem .75rem; font-size: .875rem; }
 
 @media (max-width: 860px) {
   .shell, .shell.closed { grid-template-columns: minmax(0, 1fr); }
-  aside { position: fixed; left: 0; top: 0; z-index: 40; width: min(17rem, 85vw); background: #0c1737; box-shadow: 0 0 40px rgb(0 0 0 / .4); }
+  aside { position: fixed; left: 0; top: 0; z-index: 40; width: min(17rem, 85vw); background: var(--nav, #0c1737); box-shadow: 0 0 40px rgb(0 0 0 / .4); }
   .closed aside { visibility: hidden; transform: translateX(-100%); }
   .shell:not(.closed) .scrim { display: block; position: fixed; inset: 0; z-index: 30; background: rgb(5 10 30 / .55); }
   .panel, .closed .panel { margin: .5rem; min-height: calc(100vh - 1rem); }
@@ -61,3 +58,25 @@ aside nav .sublist a { padding: .5rem .75rem; font-size: .875rem; }
 
 
 aside nav a .badge { margin-left: auto; min-width: 1.25rem; padding: 0 .4rem; border-radius: 9999px; background: #e5384f; color: #fff; font-style: normal; font-size: .6875rem; font-weight: 700; line-height: 1.25rem; text-align: center; }
+
+/* ---------- maliit na icon bar (desktop, naka-collapse) ---------- */
+@media (min-width: 861px) {
+  aside { z-index: 20; }
+  .closed aside { padding-inline: .5rem; }
+  .closed .brand { justify-content: center; padding: 0; }
+  .closed .brand > span:not(.box), .closed .menu-label, .closed aside nav a > span, .closed aside nav .grp > span, .closed aside nav .off > span, .closed .meta
+    { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .closed aside nav a, .closed aside nav .grp, .closed aside nav .off { justify-content: center; position: relative; min-height: 2.75rem; padding-inline: 0; }
+  .closed aside nav .grp.on { background: rgb(255 255 255 / .12); box-shadow: inset 3px 0 0 #e5384f; }
+  .closed aside nav a .badge { position: absolute; top: .125rem; right: .25rem; }
+  .closed .who { justify-content: center; padding-inline: 0; }
+}
+
+.who:hover { background: rgb(255 255 255 / .07); }
+.pop { position: absolute; left: .25rem; right: .25rem; bottom: 100%; margin-bottom: .5rem; padding: .375rem; border-radius: .75rem; background: #fff; box-shadow: 0 10px 30px rgb(0 0 0 / .3); }
+.pop a, .pop button { display: flex; align-items: center; gap: .625rem; width: 100%; padding: .5rem .625rem; border: 0; border-radius: .5rem; background: none; color: #14213d; font: inherit; font-size: .875rem; text-decoration: none; cursor: pointer; text-align: left; }
+.pop a:hover, .pop button:hover { background: #f1f4fa; }
+@media (min-width: 861px) {
+  .closed .who > app-icon { display: none; }
+  .closed .pop { position: fixed; left: .5rem; right: auto; bottom: 4.5rem; width: 13rem; }
+}

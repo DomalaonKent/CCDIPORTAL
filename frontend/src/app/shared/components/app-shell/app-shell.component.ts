@@ -1,4 +1,4 @@
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, DestroyRef, computed, inject, signal } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Router, RouterLink } from '@angular/router';
@@ -30,8 +30,10 @@ export class AppShell {
     this.http.get<{ unread: number }>(`${API_URL}/student/notifications/unread-count`).subscribe({ next: (r) => this.unread.set(r.unread), error: () => undefined });
   };
 
-  /** Sa maliit na screen, sarado muna ang sidebar. */
-  closed = signal(typeof window !== 'undefined' && window.innerWidth <= 860);
+  /** Mobile: nakatago ang menu. Desktop: bukas, o maliit na icon bar (naaalala ang pinili). */
+  private mobile = window.matchMedia('(max-width: 860px)');
+  closed = signal(this.mobile.matches || localStorage.getItem('ccdi:nav-collapsed') === '1');
+
   menuOpen = signal(false);
 
   private url = toSignal(
@@ -40,6 +42,9 @@ export class AppShell {
   );
 
   constructor() {
+    const onResize = (): void => this.closed.set(this.mobile.matches || localStorage.getItem('ccdi:nav-collapsed') === '1');
+    this.mobile.addEventListener('change', onResize);
+    inject(DestroyRef).onDestroy(() => this.mobile.removeEventListener('change', onResize));
     this.refreshUnread();
     this.router.events.pipe(filter((e) => e instanceof NavigationEnd)).subscribe(this.refreshUnread);
     window.addEventListener('ccdi:notifications-changed', this.refreshUnread);
@@ -110,18 +115,27 @@ export class AppShell {
   /** Dropdown groups (Approvals, Setup): open while one of their pages is active, or when toggled by the user. */
   private opened = signal<Record<string, boolean>>({});
   isOpen = (n: NavItem): boolean => this.opened()[n.label] ?? this.isOn(n);
-  toggleGroup(n: NavItem): void { this.opened.update((o) => ({ ...o, [n.label]: !this.isOpen(n) })); }
+  toggleGroup(n: NavItem): void {
+    // Kapag icon bar pa lang, buksan muna ang buong menu para makita ang laman ng group.
+    if (this.closed()) { this.toggle(); this.opened.update((o) => ({ ...o, [n.label]: true })); return; }
+    this.opened.update((o) => ({ ...o, [n.label]: !this.isOpen(n) })); }
+
+  onSettings = computed(() => this.url() === '/settings');
 
   /** Dashboard > Page > (Sub page) */
   crumbs = computed(() => {
     const u = this.url();
+    if (this.onSettings()) return ['Dashboard', 'Settings'];
     const item = this.nav().find((n) => this.isOn(n));
     if (!item) return [];
     const sub = item.sub?.find((s) => this.matches(u, s.path))?.label ?? item.children?.find((c) => this.matches(u, c.link))?.label;
     return ['Dashboard', item.label, ...(sub ? [sub] : [])].filter((c, i, a) => !(i === 1 && c === a[0]));
   });
 
-  toggle(): void { this.closed.update((v) => !v); }
+  toggle(): void {
+    this.closed.update((v) => !v);
+    if (!this.mobile.matches) localStorage.setItem('ccdi:nav-collapsed', this.closed() ? '1' : '0');
+  }
   /** Sa mobile, isara ang sidebar pagkatapos pumili ng page. */
-  picked(): void { this.menuOpen.set(false); if (typeof window !== 'undefined' && window.innerWidth <= 860) this.closed.set(true); }
+  picked(): void { this.menuOpen.set(false); if (this.mobile.matches) this.closed.set(true); }
 }

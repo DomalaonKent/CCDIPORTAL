@@ -10,12 +10,12 @@
             <label class="field">Mula<input #from class="ui-input" type="date" [value]="start" /></label>
             <label class="field">Hanggang<input #to class="ui-input" type="date" [value]="end" /></label>
             <button class="btn primary" (click)="range(from.value, to.value)">Ipakita</button>
-            <button class="btn" (click)="download()">I-download sa Excel (CSV)</button>
+            <button class="btn" (click)="download()">Download Excel (CSV)</button>
             <app-pdf [path]="'report?start=' + start + '&end=' + end" label="Report PDF" />
             <app-pdf [path]="'yearly?year=' + end.slice(0, 4)" label="Buong taon PDF" />
           </div>
           <div class="card filters">
-            <input #course class="ui-input" placeholder="Course code (blangko = lahat)" (input)="0" />
+            <input #course class="ui-input" placeholder="Course code (blank = all)" (input)="0" />
             <input #yr class="ui-input" type="number" min="0" max="6" placeholder="Year level" (input)="0" />
             <input #batch class="ui-input" type="number" min="1" value="1" title="Batch" (input)="0" />
             <app-pdf [path]="'assessments?course=' + course.value + '&year_level=' + (yr.value || 0) + '&batch=' + (batch.value || 1)" label="Lahat ng assessment (300 bawat batch)" />

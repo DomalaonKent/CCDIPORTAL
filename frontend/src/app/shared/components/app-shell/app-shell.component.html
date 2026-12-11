@@ -1,6 +1,6 @@
 <div class="shell" [class.closed]="closed()">
   <aside id="sidebar" aria-label="Main navigation">
-    <a [routerLink]="home()" class="brand" (click)="picked()">
+    <a [routerLink]="home()" class="brand" [attr.title]="closed() ? 'CCDI Account Portal' : null" (click)="picked()">
       <span class="box"><img src="/images/logo.png" alt="" width="24" height="24" /></span>
       <span>CCDI Account Portal</span>
     </a>
@@ -9,7 +9,7 @@
         <nav aria-labelledby="menu-label">
       @for (n of nav(); track n.label) {
         @if (n.children) {
-          <button type="button" class="grp" [class.on]="isOn(n)" [attr.aria-expanded]="isOpen(n)" (click)="toggleGroup(n)">
+          <button type="button" class="grp" [attr.title]="closed() ? n.label : null" [class.on]="isOn(n)" [attr.aria-expanded]="isOpen(n)" (click)="toggleGroup(n)">
             <app-icon [name]="n.icon" [size]="18" />
             <span>{{ n.label }}</span>
             <app-icon class="car" name="chevron-right" [size]="14" />
@@ -22,7 +22,7 @@
             </div>
           }
         } @else if (n.link) {
-          <a [routerLink]="n.link" [class.on]="isOn(n)" [attr.aria-current]="isOn(n) ? 'page' : null" (click)="picked()">
+          <a [routerLink]="n.link" [attr.title]="closed() ? n.label : null" [class.on]="isOn(n)" [attr.aria-current]="isOn(n) ? 'page' : null" (click)="picked()">
             <app-icon [name]="n.icon" [size]="18" />
             <span>{{ n.label }}</span>
             @if (n.link === '/student/notifications' && unread() > 0) { <i class="badge" [attr.aria-label]="unread() + ' unread'">{{ unread() > 99 ? '99+' : unread() }}</i> }
@@ -39,12 +39,12 @@
 
     <div class="user">
       @if (menuOpen()) {
-        <div class="pop" role="menu">
-          <a routerLink="/change-password" role="menuitem" (click)="picked()"><app-icon name="key" [size]="16" /> Change password</a>
-          <button type="button" role="menuitem" (click)="auth.logout()"><app-icon name="log-out" [size]="16" /> Sign out</button>
+        <div class="pop">
+          <a routerLink="/settings" (click)="picked()"><app-icon name="sliders" [size]="16" /> Settings</a>
+          <button type="button" (click)="auth.logout()"><app-icon name="log-out" [size]="16" /> Sign out</button>
         </div>
       }
-      <button type="button" class="who" (click)="menuOpen.update(v => !v)" [attr.aria-expanded]="menuOpen()" aria-haspopup="menu">
+      <button type="button" class="who" [attr.title]="closed() ? 'Account' : null" (click)="menuOpen.update(v => !v)" [attr.aria-expanded]="menuOpen()">
         <span class="avatar" aria-hidden="true">{{ initials() }}</span>
         <span class="meta"><b>{{ auth.user()?.name }}</b><small>{{ roleLabel() }}</small></span>
         <app-icon name="chevrons-up-down" [size]="16" />

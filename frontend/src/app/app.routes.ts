@@ -38,6 +38,11 @@ export const routes: Routes = [
     loadComponent: () => import('./features/accounting/registration-review/registration-review.component').then((m) => m.RegistrationReview),
   },
   {
+    path: 'settings',
+    canActivate: [authGuard],
+    loadComponent: () => import('./features/settings/settings.component').then((m) => m.Settings),
+  },
+  {
     path: 'change-password',
     canActivate: [loggedInGuard],
     loadComponent: () => import('./features/auth/change-password/change-password.component').then((m) => m.ChangePassword),

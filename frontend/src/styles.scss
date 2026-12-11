@@ -164,3 +164,196 @@ a { color: inherit; }
 .k-toast { position: fixed; left: 50%; bottom: 1.5rem; z-index: 80; transform: translateX(-50%); max-width: min(32rem, 92vw); padding: .75rem 1.25rem; border-radius: .75rem; background: var(--navy); color: #fff; font-size: .9375rem; box-shadow: 0 10px 30px rgb(8 14 36 / .35); }
 .k-toast--bad { background: #7f1d1d; }
 @media (prefers-reduced-motion: no-preference) { .k-drawer { animation: k-in .18s ease-out; } @keyframes k-in { from { transform: translateX(2rem); opacity: 0; } } }
+/* ---------- Dark mode ---------- */
+html.dark:has(app-shell) {
+  color-scheme: dark;
+  --nav: #0a0a0a; --navy: #2f56c4; --primary: hsl(224 62% 48%);
+  --background: #121212; --foreground: #ececec; --card: #1a1a1a; --border: #2c2c2c; --input: #3a3a3a;
+  --muted: #222222; --muted-foreground: #a1a1a1; --accent: #262626; --secondary: #262626;
+  --ink: #f2f2f2; --line: #2c2c2c; --brand: #8fb0ff; --brand-soft: #262626;
+}
+html.dark:has(app-shell) :is(.k-box, .k-row, .k-empty, .k-btn:not(.k-btn--primary), .k-input, .k-select, .k-textarea, .k-pill, .ui-input, .ui-select,
+  .stat, .card, .tile:not(.pay), .btn:not(.primary):not(.red), .top, .modal, .drawer, .tabs button, .pager button, .search, .doc, .sum, .calc, .srow, .details, .hits button, .cell, .proof) {
+  background-color: var(--card); color: var(--foreground); border-color: var(--border);
+}
+html.dark:has(app-shell) :is(.k-row) { border-left-color: var(--tone, #4a4a4a); }
+html.dark:has(app-shell) :is(.k-row p, .k-empty, .k-seg button) { color: #c4c4c4; }
+html.dark:has(app-shell) :is(.k-seg, .k-tag, .meter, .tbl th, th, .infobox) { background: var(--muted); color: var(--foreground); }
+html.dark:has(app-shell) :is(.k-seg button[aria-pressed='true'], .k-pill[aria-pressed='true']) { background: var(--brand-soft); color: #ffffff; }
+html.dark:has(app-shell) :is(.tbl tbody tr:hover, .todo-item, .todo-item:hover, .k-btn:hover) { background-color: #242424; color: var(--foreground); }
+html.dark:has(app-shell) .todo-text small { color: #d9c58c; }
+/* napiling tab o option: kita agad */
+html.dark:has(app-shell) :is(.k-seg button[aria-pressed='true'], .k-pill[aria-pressed='true']) { background: #333333 !important; border-color: #8a8a8a !important; color: #ffffff !important; }
+html.dark:has(app-shell) app-shell .toggle { color: #d4d4d4; }
+html.dark:has(app-shell) app-shell aside { border-right: 1px solid #222222; }
+/* hover at table header: !important dahil mas malakas ang selector ng bawat component */
+html.dark:has(app-shell) app-shell :is(tbody tr:hover, tbody tr:hover > td, .rows > *:hover) { background: #262626 !important; }
+html.dark:has(app-shell) app-shell th { background: #222222 !important; color: #e0e0e0 !important; }
+html.dark:has(app-shell) app-shell :is(a.tile:not(.pay):hover, .btn:not(.primary):not(.red):hover, .k-btn:not(.k-btn--primary):hover, .k-pill:hover, .pager button:hover, .hits button:hover, .hits button:focus-visible, .x:hover, .todo-item:hover) { background: #262626 !important; color: #ffffff !important; }
+html.dark:has(app-shell) app-shell :is(.sec, .tabs button.on, .blue, .link, .k-link) { color: #8fb0ff !important; }
+
+/* auto: dark version ng lahat ng mapuputing bahagi (overlay, drawer, modal, button) */
+html.dark:has(app-shell) :is(*, *::before, *::after) { border-color: #333333 !important; }
+html.dark:has(app-shell) :is(.ui-select) { background: #1c1c1c !important; }
+html.dark:has(app-shell) :is(.field-error) { color: hsl(0 75% 74%) !important; }
+html.dark:has(app-shell) :is(.k-box) { background: #1c1c1c !important; }
+html.dark:has(app-shell) :is(.k-btn) { background: #1c1c1c !important; }
+html.dark:has(app-shell) :is(.k-btn:hover) { background: #1c1c1c !important; border-color: #333333 !important; }
+html.dark:has(app-shell) :is(.k-btn--danger) { border-color: #333333 !important; }
+html.dark:has(app-shell) :is(.k-btn--danger:hover) { border-color: #333333 !important; }
+html.dark:has(app-shell) :is(.k-chip) { background: hsl(218 35% 15%) !important; color: #b0b0b0 !important; }
+html.dark:has(app-shell) :is(.k-tag) { background: #1c1c1c !important; color: #b0b0b0 !important; }
+html.dark:has(app-shell) :is(.k-seg) { background: hsl(218 35% 15%) !important; }
+html.dark:has(app-shell) :is(.k-seg button) { color: #b0b0b0 !important; }
+html.dark:has(app-shell) :is(.k-seg button[aria-pressed=true]) { background: #1c1c1c !important; }
+html.dark:has(app-shell) :is(.k-input, .k-select, .k-textarea) { border-color: #333333 !important; background: #1c1c1c !important; }
+html.dark:has(app-shell) :is(.k-pill) { border-color: #333333 !important; background: #1c1c1c !important; color: #b0b0b0 !important; }
+html.dark:has(app-shell) :is(.k-row) { background: #1c1c1c !important; border-left-color: #333333 !important; }
+html.dark:has(app-shell) :is(.k-row p) { color: #b0b0b0 !important; }
+html.dark:has(app-shell) :is(.k-empty) { border-color: #333333 !important; background: #1c1c1c !important; color: #b0b0b0 !important; }
+html.dark:has(app-shell) :is(.k-drawer) { background: #1c1c1c !important; }
+html.dark:has(app-shell) :is(.k-drawer footer) { background: #1c1c1c !important; }
+html.dark:has(app-shell) :is(.k-iconbtn) { color: #b0b0b0 !important; }
+html.dark:has(app-shell) :is(.k-iconbtn:hover) { background: hsl(218 35% 15%) !important; }
+html.dark:has(app-shell) :is(app-assessments .pager) { color: #b0b0b0 !important; }
+html.dark:has(app-shell) :is(app-new-assessment .hits button) { background: #1c1c1c !important; }
+html.dark:has(app-shell) :is(app-new-assessment .hits button:hover, app-new-assessment .hits button:focus-visible) { background: #1c1c1c !important; }
+html.dark:has(app-shell) :is(app-new-assessment .tile) { border-color: #333333 !important; background: #1c1c1c !important; }
+html.dark:has(app-shell) :is(app-new-assessment .sum dt) { color: #b0b0b0 !important; }
+html.dark:has(app-shell) :is(app-new-assessment .split li) { color: #b0b0b0 !important; }
+html.dark:has(app-shell) :is(app-curriculum-presets .yr h3) { color: #b0b0b0 !important; }
+html.dark:has(app-shell) :is(app-curriculum-presets .cell) { background: #1c1c1c !important; }
+html.dark:has(app-shell) :is(app-curriculum-presets .cell.off) { border-top-color: #333333 !important; background: #1c1c1c !important; }
+html.dark:has(app-shell) :is(app-curriculum-presets .cell.empty) { background: #1c1c1c !important; }
+html.dark:has(app-shell) :is(app-curriculum-presets .sub) { color: #b0b0b0 !important; }
+html.dark:has(app-shell) :is(app-accounting-dashboard .todo-item) { border-color: #333333 !important; background: hsl(44 35% 15%) !important; }
+html.dark:has(app-shell) :is(app-accounting-dashboard .todo-item:hover) { background: hsl(45 35% 15%) !important; }
+html.dark:has(app-shell) :is(app-accounting-dashboard .todo-icon) { background: hsl(45 35% 15%) !important; color: hsl(37 75% 74%) !important; }
+html.dark:has(app-shell) :is(app-accounting-dashboard .todo-text small) { color: hsl(44 75% 74%) !important; }
+html.dark:has(app-shell) :is(app-accounting-dashboard .meter) { background: hsl(219 35% 15%) !important; }
+html.dark:has(app-shell) :is(app-accounting-dashboard .bar) { background: #1c1c1c !important; }
+html.dark:has(app-shell) :is(app-fee-settings .note) { color: hsl(227 75% 74%) !important; }
+html.dark:has(app-shell) :is(app-fee-settings .sum) { background: #1c1c1c !important; color: #b0b0b0 !important; }
+html.dark:has(app-shell) :is(app-manage .pager) { color: #b0b0b0 !important; }
+html.dark:has(app-shell) :is(app-student-form .danger) { border-color: #333333 !important; background: hsl(0 35% 15%) !important; }
+html.dark:has(app-shell) :is(app-accounting-notifications .reach) { color: hsl(227 75% 74%) !important; }
+html.dark:has(app-shell) :is(app-accounting-payments .modal) { background: #1c1c1c !important; }
+html.dark:has(app-shell) :is(app-accounting-payments .mhead) { border-bottom-color: #333333 !important; }
+html.dark:has(app-shell) :is(app-accounting-payments .x) { color: #b0b0b0 !important; }
+html.dark:has(app-shell) :is(app-accounting-payments .x:hover) { background: #1c1c1c !important; }
+html.dark:has(app-shell) :is(app-accounting-payments .proof) { border-color: #333333 !important; background: #1c1c1c !important; }
+html.dark:has(app-shell) :is(app-accounting-payments .proof iframe) { background: #1c1c1c !important; }
+html.dark:has(app-shell) :is(app-accounting-payments .pmsg) { color: #b0b0b0 !important; }
+html.dark:has(app-shell) :is(app-accounting-payments .pmsg.err) { color: hsl(0 75% 74%) !important; }
+html.dark:has(app-shell) :is(app-accounting-payments .lnk) { color: hsl(224 75% 74%) !important; }
+html.dark:has(app-shell) :is(app-accounting-payments .kvrow) { border-bottom-color: #333333 !important; }
+html.dark:has(app-shell) :is(app-accounting-payments .kvrow > span:first-child) { color: #b0b0b0 !important; }
+html.dark:has(app-shell) :is(app-accounting-payments .thumb) { border-color: #333333 !important; background: #1c1c1c !important; }
+html.dark:has(app-shell) :is(app-registration-approvals .search) { background: #1c1c1c !important; }
+html.dark:has(app-shell) :is(app-registration-approvals .flash) { border-color: #333333 !important; background: hsl(138 35% 15%) !important; color: hsl(143 75% 74%) !important; }
+html.dark:has(app-shell) :is(app-registration-approvals .tabs button) { background: #1c1c1c !important; color: #ececec !important; }
+html.dark:has(app-shell) :is(app-registration-approvals .card) { background: #1c1c1c !important; }
+html.dark:has(app-shell) :is(app-registration-approvals th) { background: #1c1c1c !important; }
+html.dark:has(app-shell) :is(app-registration-approvals td) { border-bottom-color: #333333 !important; }
+html.dark:has(app-shell) :is(app-registration-approvals .badge.pending) { background: hsl(55 35% 15%) !important; color: hsl(32 75% 74%) !important; }
+html.dark:has(app-shell) :is(app-registration-approvals .badge.approved) { background: hsl(141 35% 15%) !important; color: hsl(143 75% 74%) !important; }
+html.dark:has(app-shell) :is(app-registration-approvals .badge.rejected) { background: hsl(0 35% 15%) !important; color: hsl(0 75% 74%) !important; }
+html.dark:has(app-shell) :is(app-registration-approvals .badge.needs_revision) { background: hsl(34 35% 15%) !important; color: hsl(15 75% 74%) !important; }
+html.dark:has(app-shell) :is(app-registration-approvals .err) { color: hsl(0 75% 74%) !important; }
+html.dark:has(app-shell) :is(app-registration-approvals .pager button) { background: #1c1c1c !important; }
+html.dark:has(app-shell) :is(app-registration-review .badge.pending) { background: hsl(55 35% 15%) !important; color: hsl(32 75% 74%) !important; }
+html.dark:has(app-shell) :is(app-registration-review .badge.approved) { background: hsl(141 35% 15%) !important; color: hsl(143 75% 74%) !important; }
+html.dark:has(app-shell) :is(app-registration-review .badge.rejected) { background: hsl(0 35% 15%) !important; color: hsl(0 75% 74%) !important; }
+html.dark:has(app-shell) :is(app-registration-review .badge.needs_revision) { background: hsl(34 35% 15%) !important; color: hsl(15 75% 74%) !important; }
+html.dark:has(app-shell) :is(app-registration-review .btn.reject) { background: hsl(0 35% 15%) !important; border-color: #333333 !important; color: hsl(0 75% 74%) !important; }
+html.dark:has(app-shell) :is(app-registration-review .btn.reject:hover:not(:disabled)) { background: hsl(0 35% 15%) !important; }
+html.dark:has(app-shell) :is(app-registration-review .btn.plain) { background: #1c1c1c !important; color: #ececec !important; }
+html.dark:has(app-shell) :is(app-registration-review .note.red) { background: hsl(0 35% 15%) !important; border-color: #333333 !important; color: hsl(0 75% 74%) !important; }
+html.dark:has(app-shell) :is(app-registration-review .note.yellow) { background: hsl(55 35% 15%) !important; border-color: #333333 !important; color: hsl(32 75% 74%) !important; }
+html.dark:has(app-shell) :is(app-registration-review .card) { background: #1c1c1c !important; }
+html.dark:has(app-shell) :is(app-registration-review h2) { color: #ececec !important; }
+html.dark:has(app-shell) :is(app-registration-review .doc) { background: #1c1c1c !important; }
+html.dark:has(app-shell) :is(app-registration-review .doc:hover:not(:disabled)) { background: #1c1c1c !important; }
+html.dark:has(app-shell) :is(app-registration-review .err) { color: hsl(0 75% 74%) !important; }
+html.dark:has(app-shell) :is(app-registration-review .modal) { background: #1c1c1c !important; }
+html.dark:has(app-shell) :is(app-registration-review .photo) { border-color: #333333 !important; }
+html.dark:has(app-shell) :is(app-financial-reports .track) { background: hsl(219 35% 15%) !important; }
+html.dark:has(app-shell) :is(app-ledger-actions .opt) { background: #1c1c1c !important; }
+html.dark:has(app-shell) :is(app-ledger-actions .eff.down) { background: hsl(141 35% 15%) !important; color: hsl(143 75% 74%) !important; }
+html.dark:has(app-shell) :is(app-ledger-actions .eff.up) { background: hsl(0 35% 15%) !important; color: hsl(0 75% 74%) !important; }
+html.dark:has(app-shell) :is(app-ledger-actions .eff.undo) { background: hsl(226 35% 15%) !important; color: hsl(244 75% 74%) !important; }
+html.dark:has(app-shell) :is(app-ledger-actions .prev) { background: #1c1c1c !important; }
+html.dark:has(app-shell) :is(app-ledger-actions .up) { color: hsl(0 75% 74%) !important; }
+html.dark:has(app-shell) :is(app-ledger-actions .vl) { background: #1c1c1c !important; }
+html.dark:has(app-shell) :is(app-accounting-students .calc) { background: #1c1c1c !important; }
+html.dark:has(app-shell) :is(app-accounting-students .calc dt) { color: #b0b0b0 !important; }
+html.dark:has(app-shell) :is(app-accounting-students .split li) { color: #b0b0b0 !important; }
+html.dark:has(app-shell) :is(app-accounting-students .summary) { color: #b0b0b0 !important; }
+html.dark:has(app-shell) :is(app-accounting-students .pager) { color: #b0b0b0 !important; }
+html.dark:has(app-shell) :is(app-subjects .count) { color: #b0b0b0 !important; }
+html.dark:has(app-shell) :is(app-admin-dashboard .link) { color: hsl(224 75% 74%) !important; }
+html.dark:has(app-shell) :is(app-student-dashboard .info) { border-color: #333333 !important; background: #1c1c1c !important; color: hsl(226 75% 74%) !important; }
+html.dark:has(app-shell) :is(app-student-dashboard .due.red) { border-color: #333333 !important; background: hsl(0 35% 15%) !important; color: hsl(0 75% 74%) !important; }
+html.dark:has(app-shell) :is(app-student-dashboard .due.amber) { border-color: #333333 !important; background: hsl(48 35% 15%) !important; color: hsl(26 75% 74%) !important; }
+html.dark:has(app-shell) :is(app-student-dashboard .due.green) { border-color: #333333 !important; background: hsl(152 35% 15%) !important; color: hsl(163 75% 74%) !important; }
+html.dark:has(app-shell) :is(app-student-dashboard .due.neutral) { border-color: #333333 !important; background: #1c1c1c !important; color: #ececec !important; }
+html.dark:has(app-shell) :is(app-student-dashboard .good) { background: hsl(152 35% 15%) !important; color: hsl(163 75% 74%) !important; }
+html.dark:has(app-shell) :is(app-student-dashboard .warn) { border-color: #333333 !important; background: hsl(48 35% 15%) !important; color: hsl(23 75% 74%) !important; }
+html.dark:has(app-shell) :is(app-student-notifications .unread) { background: #1c1c1c !important; }
+html.dark:has(app-shell) :is(app-student-payment .form-title) { color: hsl(224 75% 74%) !important; border-bottom-color: #333333 !important; }
+html.dark:has(app-shell) :is(app-student-payment .t2) { color: hsl(224 75% 74%) !important; }
+html.dark:has(app-shell) :is(app-student-payment .preview .pl) { background: hsl(48 35% 15%) !important; border-color: #333333 !important; }
+html.dark:has(app-shell) :is(app-student-payment .preview .pl.ok) { background: hsl(152 35% 15%) !important; border-color: #333333 !important; }
+html.dark:has(app-shell) :is(app-student-payment .preview .pl.cf) { background: hsl(214 35% 15%) !important; border-color: #333333 !important; }
+html.dark:has(app-shell) :is(app-student-payment .srow) { background: #1c1c1c !important; }
+html.dark:has(app-shell) :is(app-student-payment .srow.paid) { background: hsl(152 35% 15%) !important; color: hsl(163 75% 74%) !important; }
+html.dark:has(app-shell) :is(app-student-payment .srow.next) { background: #1c1c1c !important; }
+html.dark:has(app-shell) :is(app-student-payment .sr small.red) { color: hsl(0 75% 74%) !important; }
+html.dark:has(app-shell) :is(app-student-transactions .drawer) { background: #1c1c1c !important; }
+html.dark:has(app-shell) :is(app-student-transactions .d-amt) { background: #1c1c1c !important; border-color: #333333 !important; }
+html.dark:has(app-shell) :is(app-student-transactions .d-amt .big) { color: hsl(224 75% 74%) !important; }
+html.dark:has(app-shell) :is(app-student-transactions .al) { border-color: #333333 !important; background: #1c1c1c !important; }
+html.dark:has(app-shell) :is(app-shell .top) { background: #1c1c1c !important; }
+html.dark:has(app-shell) :is(app-shell .pop) { background: #1c1c1c !important; }
+html.dark:has(app-shell) :is(app-shell .pop a, app-shell .pop button) { color: #ececec !important; }
+html.dark:has(app-shell) :is(app-shell .pop a:hover, app-shell .pop button:hover) { background: #1c1c1c !important; }
+html.dark:has(app-shell) :is(app-pdf .b) { border-color: #333333 !important; background: #1c1c1c !important; color: #ececec !important; }
+html.dark:has(app-shell) :is(app-pdf .b:hover) { background: #1c1c1c !important; }
+html.dark:has(app-shell) :is(app-pdf .b.accent) { color: hsl(243 75% 74%) !important; border-color: #333333 !important; }
+html.dark:has(app-shell) :is(app-proof-picker .pb) { border-color: #333333 !important; background: #1c1c1c !important; color: #ececec !important; }
+html.dark:has(app-shell) :is(app-proof-picker .pb:hover) { background: #1c1c1c !important; }
+html.dark:has(app-shell) :is(app-proof-picker .hint) { color: #b0b0b0 !important; }
+html.dark:has(app-shell) :is(app-proof-picker .err) { color: hsl(0 75% 74%) !important; }
+html.dark:has(app-shell) :is(app-proof-picker .prev) { border-color: #333333 !important; background: #1c1c1c !important; }
+html.dark:has(app-shell) :is(app-proof-picker .prev img) { border-color: #333333 !important; background: #1c1c1c !important; }
+html.dark:has(app-shell) :is(app-proof-picker .pdf) { background: #1c1c1c !important; border-color: #333333 !important; color: hsl(0 75% 74%) !important; }
+html.dark:has(app-shell) :is(app-proof-picker .meta small) { color: #b0b0b0 !important; }
+html.dark:has(app-shell) :is(app-proof-picker .rm) { color: hsl(0 75% 74%) !important; }
+html.dark:has(app-shell) :is(.stat) { background: #1c1c1c !important; }
+html.dark:has(app-shell) :is(.card) { background: #1c1c1c !important; }
+html.dark:has(app-shell) :is(.red) { color: hsl(0 75% 74%) !important; }
+html.dark:has(app-shell) :is(.blue) { color: hsl(221 75% 74%) !important; }
+html.dark:has(app-shell) :is(.b-green) { background: hsl(152 35% 15%) !important; color: hsl(163 75% 74%) !important; }
+html.dark:has(app-shell) :is(.b-red) { background: hsl(0 35% 15%) !important; color: hsl(0 75% 74%) !important; }
+html.dark:has(app-shell) :is(.b-yellow) { background: hsl(48 35% 15%) !important; color: hsl(26 75% 74%) !important; }
+html.dark:has(app-shell) :is(.b-blue) { background: #1c1c1c !important; color: hsl(224 75% 74%) !important; }
+html.dark:has(app-shell) :is(.b-gray) { background: #1c1c1c !important; color: #b0b0b0 !important; }
+html.dark:has(app-shell) :is(.btn) { background: #1c1c1c !important; }
+html.dark:has(app-shell) :is(.tile) { background: #1c1c1c !important; }
+html.dark:has(app-shell) :is(a.tile:hover) { border-color: #333333 !important; background: #1c1c1c !important; color: hsl(224 75% 74%) !important; }
+html.dark:has(app-shell) :is(.soon) { background: #1c1c1c !important; color: #b0b0b0 !important; }
+html.dark:has(app-shell) :is(.btn.outline-red) { color: hsl(0 75% 74%) !important; border-color: #333333 !important; background: #1c1c1c !important; }
+html.dark:has(app-shell) :is(.btn.outline-red:hover) { background: hsl(0 35% 15%) !important; }
+html.dark:has(app-shell) :is(.btn.blue-soft) { color: hsl(224 75% 74%) !important; border-color: #333333 !important; background: #1c1c1c !important; }
+html.dark:has(app-shell) :is(.btn.blue-soft:hover) { background: hsl(214 35% 15%) !important; }
+html.dark:has(app-shell) :is(.alert.blue) { border-color: #333333 !important; background: #1c1c1c !important; color: hsl(226 75% 74%) !important; }
+html.dark:has(app-shell) :is(.alert.red) { border-color: #333333 !important; background: hsl(0 35% 15%) !important; color: hsl(0 75% 74%) !important; }
+html.dark:has(app-shell) :is(.alert.green) { border-color: #333333 !important; background: hsl(152 35% 15%) !important; color: hsl(163 75% 74%) !important; }
+html.dark:has(app-shell) :is(.alert.amber) { border-color: #333333 !important; background: hsl(48 35% 15%) !important; color: hsl(23 75% 74%) !important; }
+html.dark:has(app-shell) :is(.tabs button.on) { color: hsl(224 75% 74%) !important; }
+html.dark:has(app-shell) :is(.tabs .count) { background: hsl(214 35% 15%) !important; color: hsl(224 75% 74%) !important; }
+html.dark:has(app-shell) :is(.tabs .count.r) { background: hsl(0 35% 15%) !important; color: hsl(0 75% 74%) !important; }
+html.dark:has(app-shell) :is(.tbl th) { background: #1c1c1c !important; color: hsl(224 75% 74%) !important; }
+html.dark:has(app-shell) :is(.tbl tbody tr:hover) { background: #1c1c1c !important; }
+html.dark:has(app-shell) :is(.sec) { color: hsl(224 75% 74%) !important; }
+html.dark:has(app-shell) :is(.infobox) { border-color: #333333 !important; background: #1c1c1c !important; }
