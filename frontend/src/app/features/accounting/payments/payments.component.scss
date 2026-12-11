@@ -27,3 +27,11 @@
 .thumb { padding: 0; border: 1px solid #e3e8f1; border-radius: .5rem; background: #fff; cursor: zoom-in; overflow: hidden; display: block; }
 .thumb img { display: block; width: 4.5rem; height: 4.5rem; object-fit: cover; }
 .thumb:focus-visible { outline: 2px solid #1d3fa0; outline-offset: 2px; }
+.receipt { margin: auto; width: 100%; max-width: 24rem; padding: 1.25rem; background: #fff; border: 1px dashed #b9c4dc; border-radius: .75rem; }
+.receipt p { margin: 0; text-align: center; }
+.receipt .rhead { font-weight: 700; color: #1e3a8a; }
+.receipt .rok { margin-top: .75rem; color: #047857; font-weight: 600; }
+.receipt .ramt { font-size: 1.875rem; font-weight: 800; margin-bottom: .75rem; }
+.receipt .kvrow { display: flex; justify-content: space-between; gap: 1rem; padding: .3rem 0; border-top: 1px solid #eef1f7; font-size: .8125rem; }
+.receipt .kvrow b { text-align: right; word-break: break-all; }
+.receipt > p:last-child { margin-top: .75rem; }

@@ -30,6 +30,29 @@ export class AppShell {
     this.http.get<{ unread: number }>(`${API_URL}/student/notifications/unread-count`).subscribe({ next: (r) => this.unread.set(r.unread), error: () => undefined });
   };
 
+  /** Mga naghihintay na approval (badge sa Approvals ng accounting). Kusang nag-a-update kada 15 segundo. */
+  pending = signal({ payments: 0, registrations: 0 });
+  private refreshPending = (): void => {
+    if (this.auth.user()?.role !== 'accounting') return;
+    this.http.get<{ counts: Record<string, number> }>(`${API_URL}/accounting/payments?status=awaiting_approval&page_size=5`).subscribe({
+      next: (r) => {
+        const n = r.counts['awaiting_approval'] ?? 0;
+        const isNew = n > this.pending().payments;
+        this.pending.update((p) => ({ ...p, payments: n }));
+        if (isNew) window.dispatchEvent(new Event('ccdi:new-payment'));
+      },
+      error: () => undefined,
+    });
+    this.http.get<{ counts: Record<string, number> }>(`${API_URL}/registrations?status=pending&per_page=1`).subscribe({
+      next: (r) => this.pending.update((p) => ({ ...p, registrations: r.counts['pending'] ?? 0 })),
+      error: () => undefined,
+    });
+  };
+  badgeFor(link: string): number {
+    return link === '/accounting/payments' ? this.pending().payments : link === '/registrations' ? this.pending().registrations : 0;
+  }
+  groupBadge(n: NavItem): number { return (n.children ?? []).reduce((s, c) => s + this.badgeFor(c.link), 0); }
+
   /** Mobile: nakatago ang menu. Desktop: bukas, o maliit na icon bar (naaalala ang pinili). */
   private mobile = window.matchMedia('(max-width: 860px)');
   closed = signal(this.mobile.matches || localStorage.getItem('ccdi:nav-collapsed') === '1');
@@ -48,6 +71,14 @@ export class AppShell {
     this.refreshUnread();
     this.router.events.pipe(filter((e) => e instanceof NavigationEnd)).subscribe(this.refreshUnread);
     window.addEventListener('ccdi:notifications-changed', this.refreshUnread);
+
+    this.refreshPending();
+    const timer = setInterval(this.refreshPending, 15000);
+    window.addEventListener('ccdi:approvals-changed', this.refreshPending);
+    inject(DestroyRef).onDestroy(() => {
+      clearInterval(timer);
+      window.removeEventListener('ccdi:approvals-changed', this.refreshPending);
+    });
   }
 
   home = computed(() => this.auth.homeFor(this.auth.user()?.role ?? 'student'));

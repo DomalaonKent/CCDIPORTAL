@@ -72,6 +72,10 @@ aside nav a .badge { margin-left: auto; min-width: 1.25rem; padding: 0 .4rem; bo
   .closed .who { justify-content: center; padding-inline: 0; }
 }
 
+aside nav .grp .badge { margin-left: auto; min-width: 1.25rem; padding: 0 .4rem; border-radius: 9999px; background: #e5384f; color: #fff; font-style: normal; font-size: .6875rem; font-weight: 700; line-height: 1.25rem; text-align: center; }
+aside nav .grp .badge + .car { margin-left: 0; }
+@media (min-width: 861px) { .closed aside nav .grp .badge { position: absolute; top: .125rem; right: .25rem; } }
+
 .who:hover { background: rgb(255 255 255 / .07); }
 .pop { position: absolute; left: .25rem; right: .25rem; bottom: 100%; margin-bottom: .5rem; padding: .375rem; border-radius: .75rem; background: #fff; box-shadow: 0 10px 30px rgb(0 0 0 / .3); }
 .pop a, .pop button { display: flex; align-items: center; gap: .625rem; width: 100%; padding: .5rem .625rem; border: 0; border-radius: .5rem; background: none; color: #14213d; font: inherit; font-size: .875rem; text-decoration: none; cursor: pointer; text-align: left; }

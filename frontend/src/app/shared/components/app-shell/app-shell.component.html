@@ -12,12 +12,13 @@
           <button type="button" class="grp" [attr.title]="closed() ? n.label : null" [class.on]="isOn(n)" [attr.aria-expanded]="isOpen(n)" (click)="toggleGroup(n)">
             <app-icon [name]="n.icon" [size]="18" />
             <span>{{ n.label }}</span>
+            @if (groupBadge(n) > 0) { <i class="badge" [attr.aria-label]="groupBadge(n) + ' waiting for approval'">{{ groupBadge(n) > 99 ? '99+' : groupBadge(n) }}</i> }
             <app-icon class="car" name="chevron-right" [size]="14" />
           </button>
           @if (isOpen(n)) {
             <div class="sublist">
               @for (c of n.children; track c.label) {
-                <a [routerLink]="c.link" [class.on]="isChildOn(c)" [attr.aria-current]="isChildOn(c) ? 'page' : null" (click)="picked()"><span>{{ c.label }}</span></a>
+                <a [routerLink]="c.link" [class.on]="isChildOn(c)" [attr.aria-current]="isChildOn(c) ? 'page' : null" (click)="picked()"><span>{{ c.label }}</span>@if (badgeFor(c.link) > 0) { <i class="badge">{{ badgeFor(c.link) }}</i> }</a>
               }
             </div>
           }

@@ -1,5 +1,5 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, computed, inject, signal, DestroyRef } from '@angular/core';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { AppShell } from '../../../shared/components/app-shell/app-shell.component';
 import { Icon } from '../../../shared/components/icon/icon.component';
@@ -38,6 +38,9 @@ export class StudentPayment {
   termId = signal<number | null>(null);
   amount = signal('');
   method = signal('bank_transfer');
+  mode = signal<'online' | 'manual'>('online');
+  /** May naghihintay na bayad sa unang unpaid term: bawal munang magbayad ulit. */
+  locked = computed(() => !!this.terms()[0]?.hasPending);
   reference = signal('');
   paidAt = signal(this.today);
   notes = signal('');
@@ -116,12 +119,19 @@ export class StudentPayment {
     this.returnFromPaymongo();
     this.reload(true);
     this.api.methods().subscribe({ next: (r) => this.methods.set(r.methods), error: () => undefined });
+    // kusang mag-update kapag inaprubahan o ni-reject na ng Cashier
+    const timer = setInterval(() => { if (this.awaitingApproval().length) this.reload(); }, 15000);
+    inject(DestroyRef).onDestroy(() => clearInterval(timer));
   }
 
   private reload(first = false): void {
     this.api.account().subscribe({
       next: (r) => {
         this.a.set(r);
+        if (!first && !this.selected()?.selectable) {
+          const next = this.terms().find((x) => x.selectable);
+          if (next) this.pickTerm(next.id);
+        }
         if (first) {
           const wanted = Number(this.route.snapshot.queryParamMap.get('term'));
           const t = this.terms().find((x) => x.id === wanted && x.selectable) ?? this.terms().find((x) => x.selectable);

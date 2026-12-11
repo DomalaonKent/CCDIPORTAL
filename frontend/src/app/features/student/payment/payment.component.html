@@ -52,19 +52,19 @@
             }
 
             @if (awaitingApproval().length) {
-              <div class="alert blue">
-                <app-icon name="clock" [size]="20" />
-                <div>
-                  <p class="t">Awaiting accounting review</p>
-                  @for (p of awaitingApproval(); track p.id) {
-                    <div class="pend-row"><span>{{ p.term_name }} ({{ p.bank_reference }})</span><b>{{ peso(p.amount) }}</b></div>
-                  }
-                  <p class="xs" style="margin-top:.5rem"><i>Your payment was submitted. Wait for accounting to verify before paying the same term again.</i></p>
-                </div>
+              <div class="card pad waiting" role="status">
+                <app-icon name="clock" [size]="40" />
+                <h2>Waiting for Cashier Approval</h2>
+                @for (p of awaitingApproval(); track p.id) {
+                  <p class="wamt">{{ peso(p.amount) }}</p>
+                  <p class="sm">{{ p.term_name }} · <span class="mono">{{ p.bank_reference }}</span></p>
+                }
+                <p class="xs muted">Your payment was received. Your balance updates once the Cashier approves it. This page refreshes by itself.</p>
+                <a class="btn" routerLink="/student/transactions">View Transaction History</a>
               </div>
             }
 
-            @if (a.assessment && outstanding() > 0) {
+            @if (a.assessment && outstanding() > 0 && !locked()) {
               <div class="card pad form">
                 <h2 class="form-title">Payment Details</h2>
 
@@ -93,11 +93,13 @@
                     @if (fe()['amount']) { <span class="field-error">{{ fe()['amount'] }}</span> }
                   </div>
 
+                  @if (mode() === 'manual') {
                   <div class="field">
                     <label class="ui-label" for="date">Payment Date <span class="req">*</span></label>
                     <input id="date" class="ui-input" type="date" [max]="today" [value]="paidAt()" (input)="paidAt.set(v($event))" />
                     @if (fe()['paid_at']) { <span class="field-error">{{ fe()['paid_at'] }}</span> }
                   </div>
+                  }
                 </div>
 
                 @if (preview().length) {
@@ -123,11 +125,21 @@
                   </div>
                 }
 
-                <button type="button" class="btn red wide" [disabled]="paying() || !termId()" (click)="payOnline()">
-                  {{ paying() ? 'Redirecting to PayMongo…' : 'Pay with GCash / Maya / Card' }}
-                </button>
-                @if (payError()) { <div class="alert red"><div>{{ payError() }}</div></div> }
-                <p class="xs muted ctr">Or pay manually and upload your receipt below.</p>
+                <div class="modes" role="group" aria-label="How do you want to pay?">
+                  <button type="button" [class.on]="mode() === 'online'" [attr.aria-pressed]="mode() === 'online'" (click)="mode.set('online')">
+                    <b>Pay Online</b><small>GCash, Maya or Card. No upload needed.</small>
+                  </button>
+                  <button type="button" [class.on]="mode() === 'manual'" [attr.aria-pressed]="mode() === 'manual'" (click)="mode.set('manual')">
+                    <b>I Already Paid</b><small>Bank or GCash transfer. Upload your receipt.</small>
+                  </button>
+                </div>
+
+                @if (mode() === 'online') {
+                  <button type="button" class="btn red wide" [disabled]="paying() || !termId()" (click)="payOnline()">
+                    {{ paying() ? 'Redirecting to PayMongo…' : 'Pay with GCash / Maya / Card' }}
+                  </button>
+                  @if (payError()) { <div class="alert red"><div>{{ payError() }}</div></div> }
+                } @else {
 
                 <div class="form-grid">
                   <div class="field full">
@@ -179,6 +191,7 @@
                   @else { Submit Payment {{ amountNum() > 0 ? '· ' + peso(amountNum()) : '' }} }
                 </button>
                 <p class="xs muted ctr">Accounting will verify your payment. Your balance updates once it is approved.</p>
+                }
               </div>
             }
           </div>

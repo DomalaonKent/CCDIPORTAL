@@ -42,7 +42,8 @@ export class AccountingPayments implements OnDestroy {
   channel = (c: string | null) => (c ? CHANNEL[c] ?? c : '—');
   count = (s: string) => this.data()?.counts[s] ?? 0;
 
-  constructor() { this.load(); }
+  private onNewPayment = (): void => this.load();
+  constructor() { this.load(); window.addEventListener('ccdi:new-payment', this.onNewPayment); }
 
   thumbs = signal<Record<number, string>>({});
   private loadThumbs(items: AccountingPayment[]): void {
@@ -101,7 +102,7 @@ export class AccountingPayments implements OnDestroy {
     this.proofError.set(''); this.proofLoading.set(false); this.zoom.set(false); this.rejecting.set(null);
   }
 
-  ngOnDestroy(): void { Object.values(this.thumbs()).forEach((u) => URL.revokeObjectURL(u)); clearTimeout(this.timer); this.closeReview(); }
+  ngOnDestroy(): void { window.removeEventListener('ccdi:new-payment', this.onNewPayment); Object.values(this.thumbs()).forEach((u) => URL.revokeObjectURL(u)); clearTimeout(this.timer); this.closeReview(); }
 
   openFull(): void { if (this.rawUrl) window.open(this.rawUrl, '_blank'); }
 
@@ -109,7 +110,7 @@ export class AccountingPayments implements OnDestroy {
     if (!confirm(`Approve ${peso(p.amount)} from ${p.student_name}?\n\nThis updates the student's balance and issues an OR number.`)) return;
     this.busy.set(p.id); this.msg.set('');
     this.api.approve(p.id).subscribe({
-      next: () => { this.busy.set(null); this.closeReview(); this.flash(`Approved ${peso(p.amount)} from ${p.student_name}.`, true); this.load(); },
+      next: () => { this.busy.set(null); this.closeReview(); this.flash(`Approved ${peso(p.amount)} from ${p.student_name}.`, true); this.load(); window.dispatchEvent(new Event('ccdi:approvals-changed')); },
       error: (err: HttpErrorResponse) => { this.busy.set(null); this.flash(parseApiErrors(err).general || 'Could not approve this payment.', false); this.load(); },
     });
   }
@@ -121,7 +122,7 @@ export class AccountingPayments implements OnDestroy {
     if (reason.length < 3) { this.flash('Please enter a reason for rejecting.', false); return; }
     this.busy.set(p.id); this.msg.set('');
     this.api.reject(p.id, reason).subscribe({
-      next: () => { this.busy.set(null); this.closeReview(); this.flash(`Rejected the payment of ${p.student_name}.`, true); this.load(); },
+      next: () => { this.busy.set(null); this.closeReview(); this.flash(`Rejected the payment of ${p.student_name}.`, true); this.load(); window.dispatchEvent(new Event('ccdi:approvals-changed')); },
       error: (err: HttpErrorResponse) => { this.busy.set(null); this.flash(parseApiErrors(err).general || 'Could not reject this payment.', false); this.load(); },
     });
   }
