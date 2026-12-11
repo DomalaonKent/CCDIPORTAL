@@ -9,6 +9,8 @@
       <a class="btn" routerLink="/student/account"><app-icon name="arrow-left" [size]="16" /> Back to My Account</a>
     </div>
 
+    @if (notice()) { <div class="alert blue"><div>{{ notice() }}</div></div> }
+
     @if (loadError()) {
       <div class="card empty">{{ loadError() }}</div>
     } @else if (a(); as a) {
@@ -57,7 +59,7 @@
                   @for (p of awaitingApproval(); track p.id) {
                     <div class="pend-row"><span>{{ p.term_name }} ({{ p.bank_reference }})</span><b>{{ peso(p.amount) }}</b></div>
                   }
-                  <p class="xs" style="margin-top:.5rem"><i>Your proof was submitted. Wait for accounting to verify before paying the same term again.</i></p>
+                  <p class="xs" style="margin-top:.5rem"><i>Your payment was submitted. Wait for accounting to verify before paying the same term again.</i></p>
                 </div>
               </div>
             }
@@ -120,6 +122,12 @@
                     }
                   </div>
                 }
+
+                <button type="button" class="btn red wide" [disabled]="paying() || !termId()" (click)="payOnline()">
+                  {{ paying() ? 'Redirecting to PayMongo…' : 'Pay with GCash / Maya / Card' }}
+                </button>
+                @if (payError()) { <div class="alert red"><div>{{ payError() }}</div></div> }
+                <p class="xs muted ctr">Or pay manually and upload your receipt below.</p>
 
                 <div class="form-grid">
                   <div class="field full">

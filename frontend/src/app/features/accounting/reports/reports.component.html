@@ -144,15 +144,15 @@
         </div>
         <div class="scroll">
           <table class="rtbl">
-            <thead><tr><th>Date</th><th>Cashier</th><th class="r">Receipts</th><th class="r">Cash</th><th class="r">GCash</th><th class="r">Bank</th><th class="r">Refunds</th><th class="r">Net</th></tr></thead>
+            <thead><tr><th>Date</th><th>Cashier</th><th class="r">Receipts</th><th class="r">Cash</th><th class="r">GCash</th><th class="r">Maya</th><th class="r">Card</th><th class="r">Bank</th><th class="r">Refunds</th><th class="r">Net</th></tr></thead>
             <tbody>
               @for (r of d.by_cashier; track r.day + r.cashier) {
-                <tr><td>{{ date(r.day) }}</td><td>{{ r.cashier }}</td><td class="r">{{ r.n }}</td><td class="r">{{ peso(r.cash) }}</td><td class="r">{{ peso(r.gcash) }}</td><td class="r">{{ peso(r.bank) }}</td>
+                <tr><td>{{ date(r.day) }}</td><td>{{ r.cashier }}</td><td class="r">{{ r.n }}</td><td class="r">{{ peso(r.cash) }}</td><td class="r">{{ peso(r.gcash) }}</td><td class="r">{{ peso(r.maya) }}</td><td class="r">{{ peso(r.card) }}</td><td class="r">{{ peso(r.bank) }}</td>
                   <td class="r" [class.bad]="r.refunds > 0">{{ r.refunds ? peso(r.refunds) : '-' }}</td><td class="r"><b>{{ peso(r.net) }}</b></td></tr>
               } @empty { <tr><td colspan="8">No payments in this period.</td></tr> }
             </tbody>
             @if (d.by_cashier.length) {
-              <tfoot><tr><th colspan="2">Total</th><td class="r">{{ cashierTotal().n }}</td><td class="r">{{ peso(cashierTotal().cash) }}</td><td class="r">{{ peso(cashierTotal().gcash) }}</td><td class="r">{{ peso(cashierTotal().bank) }}</td><td class="r">{{ peso(cashierTotal().refunds) }}</td><td class="r">{{ peso(cashierTotal().net) }}</td></tr></tfoot>
+              <tfoot><tr><th colspan="2">Total</th><td class="r">{{ cashierTotal().n }}</td><td class="r">{{ peso(cashierTotal().cash) }}</td><td class="r">{{ peso(cashierTotal().gcash) }}</td><td class="r">{{ peso(cashierTotal().maya) }}</td><td class="r">{{ peso(cashierTotal().card) }}</td><td class="r">{{ peso(cashierTotal().bank) }}</td><td class="r">{{ peso(cashierTotal().refunds) }}</td><td class="r">{{ peso(cashierTotal().net) }}</td></tr></tfoot>
             }
           </table>
         </div>

@@ -40,6 +40,7 @@
                     @if (thumbs()[p.id]; as t) {
                       <button type="button" class="thumb" (click)="review(p)" [attr.aria-label]="'View proof from ' + p.student_name"><img [src]="t" alt="" /></button>
                     } @else if (p.has_proof) { <span class="xs muted">Loading…</span> }
+                    @else if (p.gateway_verified) { <span class="badge b-green">PayMongo</span> }
                     @else { <span class="xs red">No proof</span> }
                   </td>
                   <td>{{ date(p.created_at) }}</td>
@@ -51,7 +52,7 @@
                   <td class="c">
                     <div class="acts">
                       @if (p.status === 'awaiting_approval') {
-                        <button type="button" class="btn primary sm2" (click)="review(p)"><app-icon name="eye" [size]="14" /> Review proof</button>
+                        <button type="button" class="btn primary sm2" (click)="review(p)"><app-icon name="eye" [size]="14" /> Review</button>
                       } @else if (p.has_proof) {
                         <button type="button" class="btn blue-soft sm2" (click)="review(p)"><app-icon name="image" [size]="14" /> View proof</button>
                       } @else {
@@ -87,7 +88,8 @@
         </div>
         <div class="mbody">
           <div class="proof">
-            @if (proofLoading()) { <p class="pmsg"><app-icon name="loader" [size]="20" /> Loading proof…</p> }
+            @if (r.gateway_verified) { <p class="pmsg">Payment confirmed by PayMongo. Reference: {{ r.bank_reference }}</p> }
+            @else if (proofLoading()) { <p class="pmsg"><app-icon name="loader" [size]="20" /> Loading proof…</p> }
             @else if (proofError()) { <p class="pmsg err">{{ proofError() }}</p> }
             @else if (proofUrl(); as u) {
               <button type="button" class="imgbtn" [class.zoom]="zoom()" (click)="zoom.set(!zoom())" [attr.aria-label]="zoom() ? 'Zoom out' : 'Zoom in'">
@@ -125,8 +127,8 @@
                 </div>
               } @else {
                 <div class="racts">
-                  <button type="button" class="btn primary" [disabled]="busy() === r.id || !r.has_proof || !!proofError() || proofLoading()" (click)="approve(r)">{{ busy() === r.id ? 'Approving…' : 'Approve payment' }}</button>
-                  <button type="button" class="btn outline-red" [disabled]="busy() === r.id" (click)="startReject(r)">Reject</button>
+                  <button type="button" class="btn primary" [disabled]="busy() === r.id || (!r.has_proof && !r.gateway_verified) || !!proofError() || proofLoading()" (click)="approve(r)">{{ busy() === r.id ? 'Approving…' : 'Approve payment' }}</button>
+                  <button type="button" class="btn outline-red" [disabled]="busy() === r.id" (click)="startReject(r)">{{ r.gateway_verified ? 'Reject & refund' : 'Reject' }}</button>
                 </div>
               }
             } @else if (r.status === 'failed' && r.rejection_reason) {

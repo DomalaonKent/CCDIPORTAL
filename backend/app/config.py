@@ -32,5 +32,9 @@ class Settings(BaseSettings):
     GCASH_NAME: str = ""
     GCASH_NUMBER: str = ""
 
+    # PayMongo (sa .env lang ilagay)
+    PAYMONGO_SECRET_KEY: str = ""
+    PAYMONGO_WEBHOOK_SECRET: str = ""
+
 
 settings = Settings()

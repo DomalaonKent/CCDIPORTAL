@@ -12,7 +12,7 @@ interface Row { label: string; n: number; amount: number }
 interface CourseRow { course: string; students: number; payments: number; collected: number; collectible: number; discounts: number }
 interface Collectible { student_number: string; name: string; course: string; balance: number; overdue: number; next_due: string | null }
 interface YearRow { year_level: number; students: number; payments: number; collected: number; collectible: number }
-interface CashierRow { day: string; cashier: string; n: number; cash: number; gcash: number; bank: number; total: number; refunds: number; net: number }
+interface CashierRow { day: string; cashier: string; n: number; cash: number; gcash: number; maya: number; card: number; bank: number; total: number; refunds: number; net: number }
 interface AgingRow { student_number: string; name: string; course: string; current: number; d30: number; d60: number; d90: number; total: number }
 interface Aging { buckets: { current: number; d30: number; d60: number; d90: number; total: number }; students: number; top: AgingRow[] }
 interface Report {
@@ -66,8 +66,8 @@ export class FinancialReports {
     (t, r) => ({ students: t.students + r.students, payments: t.payments + r.payments, collected: t.collected + r.collected, collectible: t.collectible + r.collectible }),
     { students: 0, payments: 0, collected: 0, collectible: 0 }));
   cashierTotal = computed(() => (this.data()?.by_cashier ?? []).reduce(
-    (t, r) => ({ n: t.n + r.n, cash: t.cash + r.cash, gcash: t.gcash + r.gcash, bank: t.bank + r.bank, refunds: t.refunds + r.refunds, net: t.net + r.net }),
-    { n: 0, cash: 0, gcash: 0, bank: 0, refunds: 0, net: 0 }));
+    (t, r) => ({ n: t.n + r.n, cash: t.cash + r.cash, gcash: t.gcash + r.gcash, maya: t.maya + +r.maya, card: t.card + +r.card, bank: t.bank + r.bank, refunds: t.refunds + r.refunds, net: t.net + r.net }),
+    { n: 0, cash: 0, gcash: 0, maya: 0, card: 0, bank: 0, refunds: 0, net: 0 }));
   agingBars = computed(() => {
     const b = this.data()?.aging.buckets;
     if (!b) return [];

@@ -18,6 +18,7 @@ export interface Tx {
   selected_term_id: number | null;
   bank_reference: string | null;
   has_proof: boolean;
+  gateway_verified?: boolean;
   rejection_reason: string | null;
   created_at: string;
   paid_at: string | null;
@@ -88,7 +89,7 @@ export const TERM_STATUS: Record<string, { label: string; cls: string }> = {
   processed: { label: 'Carried Forward', cls: 'b-blue' },
 };
 
-export const CHANNEL: Record<string, string> = { bank: 'Bank Transfer', gcash: 'GCash', cash: 'Cash', card: 'Card' };
+export const CHANNEL: Record<string, string> = { bank: 'Bank Transfer', gcash: 'GCash', cash: 'Cash', card: 'Card', maya: 'Maya' };
 
 /** Binubuksan ang file (resibo) sa bagong tab. Nauuna ang window.open para hindi ma-block ng popup blocker. */
 export function openBlobInTab(source: Observable<Blob>, onError: () => void): void {

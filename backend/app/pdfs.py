@@ -297,7 +297,7 @@ def ledger(sid: int, db: Session = Depends(get_db), user: User = Depends(get_cur
     return send(story, f"ledger_{s['student_number']}", label="Student Ledger")
 
 
-METHOD = {"cash": "Cash", "gcash": "GCash", "bank": "Bank Transfer"}
+METHOD = {"cash": "Cash", "gcash": "GCash", "bank": "Bank Transfer", "maya": "Maya", "card": "Card"}
 
 
 def _sign(name: str, role: str):
@@ -398,7 +398,9 @@ def yearly(year: int = Query(ge=2000, le=2100), db: Session = Depends(get_db), _
     months = {r["m"]: r for r in q(db, f"""SELECT CAST(extract(month FROM {DAY}) AS int) AS m, count(*) AS n, sum(t.amount) AS amount,
         coalesce(sum(t.amount) FILTER (WHERE t.payment_channel = 'cash'), 0) AS cash,
         coalesce(sum(t.amount) FILTER (WHERE t.payment_channel = 'gcash'), 0) AS gcash,
-        coalesce(sum(t.amount) FILTER (WHERE t.payment_channel = 'bank'), 0) AS bank {PAID} GROUP BY 1""", **p)}
+        coalesce(sum(t.amount) FILTER (WHERE t.payment_channel = 'bank'), 0) AS bank,
+        coalesce(sum(t.amount) FILTER (WHERE t.payment_channel = 'maya'), 0) AS maya,
+        coalesce(sum(t.amount) FILTER (WHERE t.payment_channel = 'card'), 0) AS card {PAID} GROUP BY 1""", **p)}
     got = sum(float(r["amount"]) for r in months.values())
     n = sum(r["n"] for r in months.values())
     courses = by_course(db, p["a"], p["b"])
@@ -412,12 +414,12 @@ def yearly(year: int = Query(ge=2000, le=2100), db: Session = Depends(get_db), _
                     ("Outstanding", money(owed), "all students, as of today", RED)], wide=True)
     rows = []
     for m in range(1, 13):
-        r = months.get(m) or {"n": 0, "cash": 0, "gcash": 0, "bank": 0, "amount": 0}
-        rows.append([date(year, m, 1).strftime("%B"), r["n"], money(r["cash"]), money(r["gcash"]), money(r["bank"]), money(r["amount"])])
-    rows.append(["TOTAL", n] + [money(sum(float(r[k]) for r in months.values())) for k in ("cash", "gcash", "bank")] + [money(got)])
+        r = months.get(m) or {"n": 0, "cash": 0, "gcash": 0, "maya": 0, "card": 0, "bank": 0, "amount": 0}
+        rows.append([date(year, m, 1).strftime("%B"), r["n"], money(r["cash"]), money(r["gcash"]), money(r["maya"]), money(r["card"]), money(r["bank"]), money(r["amount"])])
+    rows.append(["TOTAL", n] + [money(sum(float(r[k]) for r in months.values())) for k in ("cash", "gcash", "maya", "card", "bank")] + [money(got)])
     story += section("Monthly collections") + [
-        table(["Month", "Payments", "Cash", "GCash", "Bank transfer", "Total"], rows, [170, 80, 130, 130, 130, 130],
-              right=(1, 2, 3, 4, 5), total=True), PageBreak()]
+        table(["Month", "Payments", "Cash", "GCash", "Maya", "Card", "Bank transfer", "Total"], rows, [110, 70, 100, 100, 95, 95, 100, 100],
+              right=(1, 2, 3, 4, 5, 6, 7), total=True), PageBreak()]
     body = [[r["course"], r["students"], r["payments"], money(r["collected"]), money(r["collectible"]), money(r["discounts"])] for r in courses]
     if body:
         body.append(["TOTAL", sum(r["students"] for r in courses), sum(r["payments"] for r in courses),
@@ -592,6 +594,8 @@ CASH_DAY = """SELECT {DAY} AS day, coalesce(d.first_name || ' ' || d.last_name, 
    coalesce(sum(t.amount) FILTER (WHERE t.kind = 'payment' AND t.payment_channel = 'cash'), 0) AS cash,
    coalesce(sum(t.amount) FILTER (WHERE t.kind = 'payment' AND t.payment_channel = 'gcash'), 0) AS gcash,
    coalesce(sum(t.amount) FILTER (WHERE t.kind = 'payment' AND t.payment_channel = 'bank'), 0) AS bank,
+   coalesce(sum(t.amount) FILTER (WHERE t.kind = 'payment' AND t.payment_channel = 'maya'), 0) AS maya,
+   coalesce(sum(t.amount) FILTER (WHERE t.kind = 'payment' AND t.payment_channel = 'card'), 0) AS card,
    coalesce(sum(t.amount) FILTER (WHERE t.kind = 'payment'), 0) AS total,
    coalesce(sum(t.amount) FILTER (WHERE t.kind = 'refund'), 0) AS refunds
  FROM transactions t LEFT JOIN v_user_directory d ON d.user_id = t.recorded_by
@@ -607,16 +611,16 @@ def by_cashier(db: Session, start: date, end: date):
 @router.get("/by-cashier")
 def by_cashier_pdf(start: date, end: date, db: Session = Depends(get_db), _: User = Depends(staff)):
     rows = by_cashier(db, start, end)
-    tot = {k: sum(float(r[k]) for r in rows) for k in ("cash", "gcash", "bank", "total", "refunds", "net")}
-    body = [[r["day"], r["cashier"], r["n"], money(r["cash"]), money(r["gcash"]), money(r["bank"]), money(r["refunds"]) if r["refunds"] else "-",
+    tot = {k: sum(float(r[k]) for r in rows) for k in ("cash", "gcash", "maya", "card", "bank", "total", "refunds", "net")}
+    body = [[r["day"], r["cashier"], r["n"], money(r["cash"]), money(r["gcash"]), money(r["maya"]), money(r["card"]), money(r["bank"]), money(r["refunds"]) if r["refunds"] else "-",
              money(r["net"])] for r in rows]
     if rows:
-        body.append(["TOTAL", "", sum(r["n"] for r in rows), money(tot["cash"]), money(tot["gcash"]), money(tot["bank"]), money(tot["refunds"]), money(tot["net"])])
+        body.append(["TOTAL", "", sum(r["n"] for r in rows), money(tot["cash"]), money(tot["gcash"]), money(tot["maya"]), money(tot["card"]), money(tot["bank"]), money(tot["refunds"]), money(tot["net"])])
     story = head("Collection per Cashier (Daily Cash Report)", f"{start} to {end}; voided receipts are not included", wide=True)
     story += cards([("Net collected", money(tot["net"]), "after refunds", GREEN), ("Cash on hand", money(tot["cash"]), "cash payments", None),
                     ("Refunds", money(tot["refunds"]), "returned to students", RED)], wide=True)
-    story.append(table(["Date", "Cashier", "Receipts", "Cash", "GCash", "Bank", "Refunds", "Net"], body,
-                       [75, 170, 60, 105, 105, 105, 90, 105], right=(2, 3, 4, 5, 6, 7), total=bool(body)))
+    story.append(table(["Date", "Cashier", "Receipts", "Cash", "GCash", "Maya", "Card", "Bank", "Refunds", "Net"], body,
+                       [65, 120, 55, 80, 80, 75, 75, 80, 70, 90], right=(2, 3, 4, 5, 6, 7, 8, 9), total=bool(body)))
     return send(story, f"by_cashier_{start}_{end}", wide=True, label="Collection per Cashier")
 
 

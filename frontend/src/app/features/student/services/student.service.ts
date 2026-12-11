@@ -22,6 +22,12 @@ export class StudentService {
     const fd = new FormData(); fd.append('proof', file);
     return this.http.post(`${this.s}/payments/${id}/proof`, fd);
   }
+  checkout(amount: number, selected_term_id: number): Observable<{ checkout_url: string }> {
+    return this.http.post<{ checkout_url: string }>(`${this.s}/checkout`, { amount, selected_term_id });
+  }
+  finishCheckout(id: number, action: 'verify' | 'cancel'): Observable<{ status: string }> {
+    return this.http.post<{ status: string }>(`${this.s}/checkout/${id}/${action}`, {});
+  }
   cancel(id: number): Observable<unknown> { return this.http.delete(`${this.s}/payments/${id}`); }
   proof(id: number): Observable<Blob> { return this.http.get(`${this.s}/payments/${id}/proof`, { responseType: 'blob' }); }
 }

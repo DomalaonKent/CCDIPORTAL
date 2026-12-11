@@ -79,6 +79,7 @@ export class AccountingPayments implements OnDestroy {
   review(p: AccountingPayment): void {
     this.closeReview();
     this.reviewing.set(p); this.rejecting.set(null); this.reason.set('');
+    if (p.gateway_verified && !p.has_proof) { this.proofError.set(''); this.proofLoading.set(false); return; }
     if (!p.has_proof) { this.proofError.set('This student has not uploaded a proof of payment yet.'); return; }
     this.proofLoading.set(true);
     this.api.paymentProof(p.id).subscribe({

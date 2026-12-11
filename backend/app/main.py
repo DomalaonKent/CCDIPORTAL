@@ -4,7 +4,7 @@ from contextlib import asynccontextmanager
 from fastapi import Depends, FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from . import (accounting, archive, auth, catalog, ledger_ops, manage, my_notifications, office, pdfs, password_reset,
+from . import (accounting, archive, auth, catalog, ledger_ops, manage, my_notifications, office, pdfs, password_reset, paymongo,
                portal, registration, reminders, student_payments, users)
 from .config import settings
 from .deps import require_roles
@@ -32,6 +32,7 @@ app.add_middleware(
 )
 
 app.include_router(auth.router)
+app.include_router(paymongo.router)
 app.include_router(registration.router)
 app.include_router(password_reset.router)
 app.include_router(portal.router)

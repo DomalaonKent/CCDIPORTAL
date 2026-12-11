@@ -110,7 +110,7 @@ def _tx_out(r, detail: bool = False) -> dict:
         "kind": r["kind"], "category": r["category"], "description": r["description"],
         "amount": num(r["amount"]), "status": r["status"], "payment_channel": r["payment_channel"],
         "term_name": meta.get("selected_term_name"), "selected_term_id": meta.get("selected_term_id"),
-        "bank_reference": meta.get("bank_reference"), "has_proof": bool(meta.get("proof_path")),
+        "bank_reference": meta.get("bank_reference"), "has_proof": bool(meta.get("proof_path")), "gateway_verified": bool(meta.get("gateway_verified")),
         "rejection_reason": meta.get("rejection_reason"),
         "created_at": _iso(r["created_at"]), "paid_at": _iso(r["paid_at"]),
     }
@@ -553,7 +553,7 @@ def cashier(db: Session = Depends(get_db), user: User = Depends(verifiers)) -> U
 def approve_payment(tx_id: int, tasks: BackgroundTasks, db: Session = Depends(get_db), user: User = Depends(cashier)):
     tx = _lock_open_payment(db, tx_id)
     meta = tx["meta"] or {}
-    if not meta.get("proof_path"):  # bawal i-approve kapag walang proof of payment
+    if not meta.get("proof_path") and not meta.get("gateway_verified"):  # bawal i-approve kapag walang proof of payment
         raise HTTPException(status.HTTP_409_CONFLICT, "This payment has no proof of payment, so it cannot be approved.")
     terms = _terms(db, tx["assessment_id"], lock=True)
     try:
@@ -591,11 +591,12 @@ def approve_payment(tx_id: int, tasks: BackgroundTasks, db: Session = Depends(ge
     db.execute(
         text(
             """INSERT INTO payments (student_id, assessment_id, transaction_id, amount, payment_method, reference_number,
-                                    status, received_by, paid_at)
-               VALUES (:sid, :aid, :tid, :amt, :pm, :ref, 'completed', :uid, now())"""
+                                    status, received_by, paid_at, provider_payload)
+               VALUES (:sid, :aid, :tid, :amt, :pm, :ref, 'completed', :uid, now(), CAST(:pp AS jsonb))"""
         ),
         {"sid": tx["student_id"], "aid": tx["assessment_id"], "tid": tx_id, "amt": tx["amount"],
-         "pm": meta.get("method", "bank_transfer"), "ref": meta.get("bank_reference"), "uid": user.id},
+         "pm": meta.get("method", "bank_transfer"), "ref": meta.get("bank_reference"), "uid": user.id,
+         "pp": json.dumps(meta["provider_payload"]) if meta.get("provider_payload") else None},
     )
     left = sum(_cents(t["balance"]) for t in terms) - _cents(tx["amount"])  # natitira pagkatapos ng bayad na ito
     notify_student(
@@ -611,7 +612,7 @@ def approve_payment(tx_id: int, tasks: BackgroundTasks, db: Session = Depends(ge
 def reject_payment(tx_id: int, body: RejectIn, tasks: BackgroundTasks, db: Session = Depends(get_db), user: User = Depends(cashier)):
     tx = _lock_open_payment(db, tx_id)
     db.execute(
-        text("UPDATE transactions SET status = 'failed', recorded_by = :uid, meta = meta || CAST(:m AS jsonb) WHERE id = :id"),
+        text("UPDATE transactions SET status = 'failed'', recorded_by = :uid, meta = meta || CAST(:m AS jsonb) WHERE id = :id"),
         {"id": tx_id, "uid": user.id, "m": json.dumps({"rejection_reason": body.reason.strip(), "rejected_by": user.full_name})},
     )
     notify_student(
@@ -619,5 +620,11 @@ def reject_payment(tx_id: int, body: RejectIn, tasks: BackgroundTasks, db: Sessi
         f"We could not approve your payment of {peso(tx['amount'])}. Reason: {body.reason.strip()}. "
         "You can submit a new payment from the Make Payment page.",
         link="/student/payment", ref_key=f"payment-rejected:{tx_id}", tasks=tasks)
+    meta = tx["meta"] or {}
+    if meta.get("gateway_verified"):  # natanggap na ang pera: ibalik nang buo bago i-commit ang reject
+        from .paymongo import refund  # dito para iwas circular import
+        rid = refund(meta["bank_reference"], _cents(tx["amount"]), body.reason.strip())
+        db.execute(text("UPDATE transactions SET meta = meta || CAST(:m AS jsonb) WHERE id = :id"),
+                   {"id": tx_id, "m": json.dumps({"paymongo_refund_id": rid})})
     db.commit()
     return {"id": tx_id, "status": "failed"}

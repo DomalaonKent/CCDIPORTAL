@@ -113,6 +113,7 @@ export class StudentPayment {
   });
 
   constructor() {
+    this.returnFromPaymongo();
     this.reload(true);
     this.api.methods().subscribe({ next: (r) => this.methods.set(r.methods), error: () => undefined });
   }
@@ -128,6 +129,41 @@ export class StudentPayment {
         }
       },
       error: () => this.loadError.set('Could not load your account. Is the backend running?'),
+    });
+  }
+
+  notice = signal('');
+  paying = signal(false);
+  payError = signal('');
+
+  payOnline(): void {
+    const id = this.termId();
+    if (!id || this.amountNum() < 20 || cents(this.amountNum()) > this.effective()) {
+      this.payError.set('Select a term and enter a valid amount (minimum ₱20).');
+      return;
+    }
+    this.payError.set(''); this.paying.set(true);
+    this.api.checkout(this.amountNum(), id).subscribe({
+      next: (r) => window.location.assign(r.checkout_url),
+      error: (err: HttpErrorResponse) => { this.paying.set(false); this.payError.set(parseApiErrors(err).general); },
+    });
+  }
+
+  private returnFromPaymongo(): void {
+    const q = this.route.snapshot.queryParamMap;
+    const tx = Number(q.get('tx'));
+    const result = q.get('paymongo');
+    if (!tx || !result) return;
+    this.api.finishCheckout(tx, result === 'success' ? 'verify' : 'cancel').subscribe({
+      next: (r) => {
+        this.notice.set(r.status === 'awaiting_approval' ? 'Payment received. It is now awaiting cashier approval.'
+          : r.status === 'paid' ? 'Your payment has been approved.'
+          : r.status === 'cancelled' ? 'Online payment cancelled. You were not charged.'
+          : 'Your payment is still being confirmed. Refresh this page in a moment.');
+        this.reload(true);
+        this.router.navigate([], { queryParams: {}, replaceUrl: true });
+      },
+      error: () => this.notice.set('Could not confirm your payment yet. Refresh this page to try again.'),
     });
   }
 
