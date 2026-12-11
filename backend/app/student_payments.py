@@ -112,7 +112,8 @@ def _tx_out(r, detail: bool = False) -> dict:
         "kind": r["kind"], "category": r["category"], "description": r["description"],
         "amount": num(r["amount"]), "status": r["status"], "payment_channel": r["payment_channel"],
         "term_name": meta.get("selected_term_name"), "selected_term_id": meta.get("selected_term_id"),
-        "bank_reference": meta.get("bank_reference"), "has_proof": bool(meta.get("proof_path")), "gateway_verified": bool(meta.get("gateway_verified")),
+        "bank_reference": (meta.get("student_reference") if meta.get("gateway_verified") else meta.get("bank_reference")),
+        "gateway_id": meta.get("bank_reference") if meta.get("gateway_verified") else None, "has_proof": bool(meta.get("proof_path")), "gateway_verified": bool(meta.get("gateway_verified")),
         "rejection_reason": meta.get("rejection_reason"),
         "created_at": _iso(r["created_at"]), "paid_at": _iso(r["paid_at"]),
     }
@@ -268,7 +269,7 @@ def my_transactions(
         where.append("t.status = CAST(:st AS txn_status)")
         params["st"] = status_
     if q and q.strip():
-        where.append("(t.reference ILIKE :q OR t.or_number ILIKE :q OR t.description ILIKE :q OR t.meta->>'bank_reference' ILIKE :q)")
+        where.append("(t.reference ILIKE :q OR t.or_number ILIKE :q OR t.description ILIKE :q OR t.meta->>'bank_reference' ILIKE :q OR t.meta->>'student_reference' ILIKE :q)")
         params["q"] = f"%{q.strip()}%"
     w = " AND ".join(where)
     total = db.execute(text(f"SELECT count(*) FROM transactions t WHERE {w}"), params).scalar() or 0
@@ -367,7 +368,7 @@ async def submit_payment(
 
     dup = db.execute(
         text(
-            """SELECT 1 FROM transactions WHERE lower(meta->>'bank_reference') = lower(:r)
+            """SELECT 1 FROM transactions WHERE (lower(meta->>'bank_reference') = lower(:r) OR lower(meta->>'student_reference') = lower(:r))
                AND status NOT IN ('failed', 'cancelled') LIMIT 1"""
         ),
         {"r": ref},
@@ -410,18 +411,42 @@ async def submit_payment(
 
 
 @router.post("/payments/{tx_id}/proof")
-async def upload_proof(tx_id: int, proof: UploadFile = File(...), db: Session = Depends(get_db), user: User = Depends(student_only)):
+async def upload_proof(
+    tx_id: int,
+    proof: UploadFile = File(...),
+    reference_number: str = Form(""),
+    db: Session = Depends(get_db),
+    user: User = Depends(student_only),
+):
     me = _me(db, user)
     r = _own_tx(db, me, tx_id, lock=True)
     if r["kind"] != "payment" or r["status"] != "awaiting_proof":
         raise HTTPException(status.HTTP_409_CONFLICT, "This payment is not waiting for a proof of payment.")
+    extra: dict = {}
+    if (r["meta"] or {}).get("gateway_verified"):
+        # Bayad online: kailangan pa rin ng reference no. + resibo ng student para ma-verify ng accounting
+        ref = reference_number.strip()
+        if not ref:
+            raise field_error("reference_number", "Please enter the reference number from your payment receipt.")
+        if len(ref) > 100:
+            raise field_error("reference_number", "The reference number is too long.")
+        dup = db.execute(
+            text(
+                """SELECT 1 FROM transactions WHERE id <> :id AND status NOT IN ('failed', 'cancelled')
+                   AND (lower(meta->>'student_reference') = lower(:r) OR lower(meta->>'bank_reference') = lower(:r)) LIMIT 1"""
+            ),
+            {"id": tx_id, "r": ref},
+        ).first()
+        if dup:
+            raise field_error("reference_number", "This reference number was already submitted.")
+        extra["student_reference"] = ref
     path, name = await _save_proof(db, proof, me["id"])
     db.execute(
         text(
             """UPDATE transactions SET status = 'awaiting_approval',
                       meta = meta || CAST(:m AS jsonb) WHERE id = :id"""
         ),
-        {"id": tx_id, "m": json.dumps({"proof_path": path, "proof_name": name, "proof_uploaded_at": datetime.now(timezone.utc).isoformat()})},
+        {"id": tx_id, "m": json.dumps({**extra, "proof_path": path, "proof_name": name, "proof_uploaded_at": datetime.now(timezone.utc).isoformat()})},
     )
     db.commit()
     return {"id": tx_id, "status": "awaiting_approval"}
@@ -433,6 +458,8 @@ def cancel_payment(tx_id: int, db: Session = Depends(get_db), user: User = Depen
     r = _own_tx(db, me, tx_id, lock=True)
     if r["kind"] != "payment" or r["status"] != "awaiting_proof":
         raise HTTPException(status.HTTP_409_CONFLICT, "Only a payment without proof can be cancelled.")
+    if (r["meta"] or {}).get("gateway_verified"):
+        raise HTTPException(status.HTTP_409_CONFLICT, "This payment was already received online. Please upload your proof instead.")
     db.execute(text("UPDATE transactions SET status = 'cancelled' WHERE id = :id"), {"id": tx_id})
     db.commit()
     return {"id": tx_id, "status": "cancelled"}
@@ -511,7 +538,7 @@ def list_payments(
         where.append("t.status = CAST(:st AS txn_status)")
         params["st"] = status_
     if q and q.strip():
-        where.append("(t.reference ILIKE :q OR t.meta->>'bank_reference' ILIKE :q OR s.student_number ILIKE :q OR s.last_name ILIKE :q OR s.first_name ILIKE :q)")
+        where.append("(t.reference ILIKE :q OR t.meta->>'bank_reference' ILIKE :q OR t.meta->>'student_reference' ILIKE :q OR s.student_number ILIKE :q OR s.last_name ILIKE :q OR s.first_name ILIKE :q)")
         params["q"] = f"%{q.strip()}%"
     w = " AND ".join(where)
     frm = "FROM transactions t JOIN students s ON s.id = t.student_id LEFT JOIN courses c ON c.id = s.course_id"
@@ -563,7 +590,7 @@ def cashier(db: Session = Depends(get_db), user: User = Depends(verifiers)) -> U
 def approve_payment(tx_id: int, tasks: BackgroundTasks, db: Session = Depends(get_db), user: User = Depends(cashier)):
     tx = _lock_open_payment(db, tx_id)
     meta = tx["meta"] or {}
-    if not meta.get("proof_path") and not meta.get("gateway_verified"):  # bawal i-approve kapag walang proof of payment
+    if not meta.get("proof_path"):  # bawal i-approve kapag walang proof of payment (pati online)
         raise HTTPException(status.HTTP_409_CONFLICT, "This payment has no proof of payment, so it cannot be approved.")
     terms = _terms(db, tx["assessment_id"], lock=True)
     try:
@@ -605,7 +632,7 @@ def approve_payment(tx_id: int, tasks: BackgroundTasks, db: Session = Depends(ge
                VALUES (:sid, :aid, :tid, :amt, :pm, :ref, 'completed', :uid, now(), CAST(:pp AS jsonb))"""
         ),
         {"sid": tx["student_id"], "aid": tx["assessment_id"], "tid": tx_id, "amt": tx["amount"],
-         "pm": meta.get("method", "bank_transfer"), "ref": meta.get("bank_reference"), "uid": user.id,
+         "pm": meta.get("method", "bank_transfer"), "ref": meta.get("student_reference") or meta.get("bank_reference"), "uid": user.id,
          "pp": json.dumps(meta["provider_payload"]) if meta.get("provider_payload") else None},
     )
     left = sum(_cents(t["balance"]) for t in terms) - _cents(tx["amount"])  # natitira pagkatapos ng bayad na ito

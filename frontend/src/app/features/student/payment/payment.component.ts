@@ -37,8 +37,10 @@ export class StudentPayment {
 
   termId = signal<number | null>(null);
   amount = signal('');
-  method = signal('bank_transfer');
-  mode = signal<'online' | 'manual'>('online');
+  /** 'online' = PayMongo (GCash / Maya / Card). Ang iba ay galing sa /payment-methods ng backend. */
+  method = signal('online');
+  isOnline = computed(() => this.method() === 'online');
+  options = computed(() => [{ value: 'online', label: 'GCash / Maya / Card (Online)' }, ...this.methods().map((x) => ({ value: x.value, label: x.label }))]);
   /** May naghihintay na bayad sa unang unpaid term: bawal munang magbayad ulit. */
   locked = computed(() => !!this.terms()[0]?.hasPending);
   reference = signal('');
@@ -55,7 +57,7 @@ export class StudentPayment {
   busyId = signal<number | null>(null);
   rowError = signal('');
 
-  m = computed(() => this.methods().find((x) => x.value === this.method()) ?? null);
+  m = computed(() => this.isOnline() ? null : (this.methods().find((x) => x.value === this.method()) ?? null));
   amountNum = computed(() => { const n = Number(this.amount()); return isFinite(n) && n > 0 ? n : 0; });
   v = (e: Event) => (e.target as HTMLInputElement | HTMLSelectElement).value;
   isPast = (d: string) => new Date(d).getTime() < Date.now() - 86_400_000;
@@ -109,6 +111,7 @@ export class StudentPayment {
     if (!this.termId()) return 'Please select a payment term.';
     if (this.amountNum() <= 0) return 'Please enter a valid payment amount.';
     if (cents(this.amountNum()) > this.effective()) return `Amount exceeds your payable balance of ${peso(this.effective() / 100)}.`;
+    if (this.isOnline()) return this.amountNum() < 20 ? 'The minimum online payment is ₱20.' : null;
     if (!this.reference().trim()) return 'Please enter your payment reference number.';
     if (this.fileError()) return this.fileError();
     if (!this.file()) return 'Please upload or take a photo of your proof of payment.';
@@ -143,19 +146,19 @@ export class StudentPayment {
   }
 
   notice = signal('');
-  paying = signal(false);
-  payError = signal('');
 
-  payOnline(): void {
-    const id = this.termId();
-    if (!id || this.amountNum() < 20 || cents(this.amountNum()) > this.effective()) {
-      this.payError.set('Select a term and enter a valid amount (minimum ₱20).');
-      return;
-    }
-    this.payError.set(''); this.paying.set(true);
-    this.api.checkout(this.amountNum(), id).subscribe({
+  /** Iisang button para sa lahat: online -> PayMongo checkout, iba -> isumite ang ref no. + proof. */
+  go(): void {
+    this.touched.set(true);
+    if (this.clientError() || this.submitting()) return;
+    this.fe.set({}); this.serverError.set(''); this.submitting.set(true);
+    if (this.isOnline()) this.payOnline(); else this.submit();
+  }
+
+  private payOnline(): void {
+    this.api.checkout(this.amountNum(), this.termId()!).subscribe({
       next: (r) => window.location.assign(r.checkout_url),
-      error: (err: HttpErrorResponse) => { this.paying.set(false); this.payError.set(parseApiErrors(err).general); },
+      error: (err: HttpErrorResponse) => { this.submitting.set(false); this.serverError.set(parseApiErrors(err).general); },
     });
   }
 
@@ -166,7 +169,8 @@ export class StudentPayment {
     if (!tx || !result) return;
     this.api.finishCheckout(tx, result === 'success' ? 'verify' : 'cancel').subscribe({
       next: (r) => {
-        this.notice.set(r.status === 'awaiting_approval' ? 'Payment received. It is now awaiting cashier approval.'
+        this.notice.set(r.status === 'awaiting_proof' ? 'Payment received by PayMongo. Enter your reference number and upload your receipt below so accounting can verify it.'
+          : r.status === 'awaiting_approval' ? 'Payment received. It is now awaiting cashier approval.'
           : r.status === 'paid' ? 'Your payment has been approved.'
           : r.status === 'cancelled' ? 'Online payment cancelled. You were not charged.'
           : 'Your payment is still being confirmed. Refresh this page in a moment.');
@@ -183,10 +187,7 @@ export class StudentPayment {
     this.amount.set(t ? (Math.min(cents(t.balance), this.effective()) / 100).toFixed(2) : '');
   }
 
-  submit(): void {
-    this.touched.set(true);
-    if (this.clientError() || this.submitting()) return;
-    this.fe.set({}); this.serverError.set(''); this.submitting.set(true);
+  private submit(): void {
     const fd = new FormData();
     fd.append('amount', this.amountNum().toFixed(2));
     fd.append('selected_term_id', String(this.termId()));
@@ -209,10 +210,20 @@ export class StudentPayment {
     });
   }
 
-  uploadFor(p: Tx, f: File): void {
+  rowRefs = signal<Record<number, string>>({});
+  rowFiles = signal<Record<number, File | null>>({});
+  setRowRef(id: number, v: string): void { this.rowRefs.update((m) => ({ ...m, [id]: v })); }
+  setRowFile(id: number, f: File | null): void { this.rowFiles.update((m) => ({ ...m, [id]: f })); }
+
+  /** Isumite ang ref no. + resibo para sa bayad na nakabinbin ang proof (kasama ang bayad online). */
+  submitProof(p: Tx): void {
+    const f = this.rowFiles()[p.id];
+    const ref = (this.rowRefs()[p.id] ?? '').trim();
+    if (p.gateway_verified && !ref) { this.rowError.set('Please enter the reference number from your payment receipt.'); return; }
+    if (!f) { this.rowError.set('Please upload or take a photo of your proof of payment.'); return; }
     this.rowError.set(''); this.busyId.set(p.id);
-    this.api.uploadProof(p.id, f).subscribe({
-      next: () => { this.busyId.set(null); this.reload(); },
+    this.api.uploadProof(p.id, f, p.gateway_verified ? ref : undefined).subscribe({
+      next: () => { this.busyId.set(null); this.setRowFile(p.id, null); this.reload(); },
       error: (err: HttpErrorResponse) => { this.busyId.set(null); const x = parseApiErrors(err); this.rowError.set(Object.values(x.fields)[0] || x.general); },
     });
   }

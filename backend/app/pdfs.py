@@ -312,7 +312,7 @@ def receipt_story(r):
     info = details([["AR No.", f"AR-{r['d'].year}-{r['id']:06d}", "Date", r["d"]],
                     ["OR No.", r["or_number"] or "-", "Method", METHOD.get(r["payment_channel"], r["payment_channel"] or "-")],
                     ["Received from", r["name"], "Student No.", r["student_number"]],
-                    ["Course", r.get("course") or "-", "Reference", meta.get("bank_reference") or r.get("reference") or "-"]],
+                    ["Course", r.get("course") or "-", "Reference", meta.get("student_reference") or meta.get("bank_reference") or r.get("reference") or "-"]],
                    [80, 205, 75, 175])
     amt = Table([[Paragraph("AMOUNT RECEIVED", style(8, color=MUTED)), Paragraph(money(r["amount"]), style(18, True, GREEN))],
                  [Paragraph("In words", style(8, color=MUTED)), Paragraph(in_words(r["amount"]), style(9, True))]],

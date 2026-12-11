@@ -65,17 +65,18 @@ def settle(db: Session, session_id: str) -> str:
         print("PayMongo amount mismatch:", session_id)
         return tx["status"]
 
-    # Bayad na sa PayMongo, pero ang Cashier pa rin ang mag-a-approve bago mabawas sa balance
+    # Bayad na sa PayMongo, pero kailangan pa ring magpasa ang student ng reference no. + resibo (awaiting_proof),
+    # tapos ang Cashier pa rin ang mag-a-approve bago mabawas sa balance
     if tx["status"] not in ("pending", "cancelled"):
         return tx["status"]
     source = (pay["attributes"].get("source") or {}).get("type", "paymongo")
-    db.execute(text("""UPDATE transactions SET status = 'awaiting_approval', payment_channel = :c,
+    db.execute(text("""UPDATE transactions SET status = 'awaiting_proof', payment_channel = :c,
           meta = meta || CAST(:m AS jsonb) WHERE id = :id"""),
         {"id": tx["id"], "c": {"gcash": "gcash", "paymaya": "maya", "card": "card"}.get(source, "bank"),
          "m": json.dumps({"bank_reference": pay["id"], "method": source, "gateway_verified": True,
                           "declared_paid_date": datetime.now().date().isoformat(), "provider_payload": s})})
     db.commit()
-    return "awaiting_approval"
+    return "awaiting_proof"
 
 
 class CheckoutIn(BaseModel):
@@ -90,8 +91,8 @@ def create_checkout(b: CheckoutIn, db: Session = Depends(get_db), user: User = D
     old = db.execute(text("""SELECT id, meta->>'checkout_session_id' AS sid FROM transactions
         WHERE student_id = :s AND status = 'pending' AND meta ? 'checkout_session_id'"""), {"s": me["id"]}).mappings().all()
     for o in old:
-        if settle(db, o["sid"]) in ("awaiting_approval", "paid"):
-            raise HTTPException(409, "Your previous online payment was received and is awaiting cashier approval.")
+        if settle(db, o["sid"]) in ("awaiting_proof", "awaiting_approval", "paid"):
+            raise HTTPException(409, "Your previous online payment was received. Please upload your proof of payment first.")
         _api("POST", f"/checkout_sessions/{o['sid']}/expire")
         db.execute(text("UPDATE transactions SET status = 'cancelled' WHERE id = :i"), {"i": o["id"]})
         db.commit()

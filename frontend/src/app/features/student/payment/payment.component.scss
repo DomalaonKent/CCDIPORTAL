@@ -23,7 +23,4 @@
 .waiting h2 { margin: 0; font-size: 1.25rem; font-weight: 700; }
 .waiting p { margin: 0; }
 .waiting .wamt { font-size: 1.75rem; font-weight: 800; }
-.modes { display: grid; grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr)); gap: .75rem; }
-.modes button { display: flex; flex-direction: column; gap: .25rem; padding: .875rem 1rem; text-align: left; border: 2px solid var(--border); border-radius: .75rem; background: transparent; color: inherit; font: inherit; cursor: pointer; }
-.modes button small { color: var(--muted-foreground); font-size: .75rem; }
-.modes button.on { border-color: #1e3a8a; background: rgb(59 130 246 / .1); }
+.pend-form { display: flex; flex-direction: column; gap: .5rem; margin-top: .5rem; width: 100%; }

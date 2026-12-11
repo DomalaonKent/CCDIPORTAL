@@ -18,8 +18,9 @@ export class StudentService {
   }
   transaction(id: number): Observable<TxDetail> { return this.http.get<TxDetail>(`${this.s}/transactions/${id}`); }
   submit(body: FormData): Observable<{ id: number; status: TxStatus }> { return this.http.post<{ id: number; status: TxStatus }>(`${this.s}/payments`, body); }
-  uploadProof(id: number, file: File): Observable<unknown> {
+  uploadProof(id: number, file: File, reference?: string): Observable<unknown> {
     const fd = new FormData(); fd.append('proof', file);
+    if (reference) fd.append('reference_number', reference);
     return this.http.post(`${this.s}/payments/${id}/proof`, fd);
   }
   checkout(amount: number, selected_term_id: number): Observable<{ checkout_url: string }> {

@@ -17,6 +17,7 @@ export interface Tx {
   term_name: string | null;
   selected_term_id: number | null;
   bank_reference: string | null;
+  gateway_id?: string | null;
   has_proof: boolean;
   gateway_verified?: boolean;
   rejection_reason: string | null;
