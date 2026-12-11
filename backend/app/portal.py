@@ -1,15 +1,17 @@
 """Dashboards (admin / accounting / student) at registration approvals."""
 from datetime import datetime, timezone
 
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, status
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
+from .config import settings
 from .db import get_db
 from .deps import require_roles
 from .models import StudentRegistration, User
+from .notify import email_only, notify_user
 from .registration import STATUS_LABEL, STORAGE_DIR
 
 router = APIRouter(prefix="/api", tags=["portal"])
@@ -29,26 +31,41 @@ def num(v) -> float:
 # =====================================================================
 @router.get("/admin/dashboard")
 def admin_dashboard(db: Session = Depends(get_db), _: User = Depends(require_roles("administrator"))):
+    """Buod para sa admin: accounting staff, bilang ng students, at koleksyon (view only)."""
     r = db.execute(
         text(
             """
             SELECT
-              (SELECT count(*) FROM administrators)                                              AS total_admins,
-              (SELECT count(*) FROM administrators a JOIN users u ON u.id = a.user_id WHERE u.is_active) AS active_admins,
-              (SELECT count(*) FROM users)                                                       AS total_users,
-              (SELECT count(*) FROM students WHERE deleted_at IS NULL)                           AS total_students,
-              (SELECT count(*) FROM student_registrations WHERE status = 'pending')              AS pending_registrations
+              (SELECT count(*) FROM accounting_staff)                                                        AS staff_total,
+              (SELECT count(*) FROM accounting_staff a JOIN users u ON u.id = a.user_id WHERE u.is_active)   AS staff_active,
+              (SELECT count(*) FROM students WHERE deleted_at IS NULL)                                       AS total_students,
+              (SELECT count(*) FROM students WHERE deleted_at IS NULL AND status = 'active')                 AS active_students,
+              (SELECT coalesce(sum(total_assessment), 0) FROM student_assessments WHERE status = 'active')   AS total_charges,
+              (SELECT coalesce(sum(amount), 0) FROM transactions WHERE kind = 'payment' AND status = 'paid') AS total_payments
             """
         )
     ).mappings().one()
+    staff = db.execute(
+        text(
+            """
+            SELECT u.id, a.last_name || ', ' || a.first_name AS name, u.email::text AS email,
+                   coalesce(a.position, 'Accounting') AS position, u.is_active, u.last_login_at
+            FROM accounting_staff a JOIN users u ON u.id = a.user_id
+            ORDER BY u.is_active DESC, a.last_name, a.first_name LIMIT 8
+            """
+        )
+    ).mappings().all()
+    charges, paid = num(r["total_charges"]), num(r["total_payments"])
     return {
-        "total_admins": r["total_admins"],
-        "active_admins": r["active_admins"],
-        "inactive_admins": r["total_admins"] - r["active_admins"],
-        "total_users": r["total_users"],
+        "staff_total": r["staff_total"],
+        "staff_active": r["staff_active"],
+        "staff_inactive": r["staff_total"] - r["staff_active"],
         "total_students": r["total_students"],
-        "pending_registrations": r["pending_registrations"],
-        "system_health": {"status": "operational"},
+        "active_students": r["active_students"],
+        "archived_students": r["total_students"] - r["active_students"],
+        "total_payments": paid,
+        "outstanding": max(charges - paid, 0),
+        "staff": [dict(x) for x in staff],
     }
 
 
@@ -263,9 +280,9 @@ def student_dashboard(db: Session = Depends(get_db), user: User = Depends(requir
 
 
 # =====================================================================
-# REGISTRATION APPROVALS  (accounting + administrator)
+# REGISTRATION APPROVALS  (accounting lang)
 # =====================================================================
-approvers = require_roles("accounting", "administrator")
+approvers = require_roles("accounting")
 
 
 def _reg_list_row(r) -> dict:
@@ -390,7 +407,7 @@ class ApproveIn(BaseModel):
 
 
 @router.post("/registrations/{reg_id}/approve")
-def approve_registration(reg_id: int, body: ApproveIn, db: Session = Depends(get_db),
+def approve_registration(reg_id: int, body: ApproveIn, tasks: BackgroundTasks, db: Session = Depends(get_db),
                          reviewer: User = Depends(require_roles("accounting"))):
     """Panel: Accounting ang nag-a-approve ng account, matapos i-verify ang photo at mga dokumento."""
     reg = _get_reg(db, reg_id)
@@ -467,8 +484,20 @@ def approve_registration(reg_id: int, body: ApproveIn, db: Session = Depends(get
     reg.reviewed_at = datetime.now(timezone.utc)
     db.execute(text("UPDATE student_registrations SET reviewed_by = :r, password_hash = NULL WHERE id = :i"),
                {"r": reviewer.id, "i": reg.id})
+    db.execute(text("""INSERT INTO student_status_log (student_id, old_status, new_status, reason, changed_by)
+        VALUES (:s, NULL, 'active', 'Registration approved', :r)"""), {"s": student_id, "r": reviewer.id})
+    # Abiso sa student: lalabas sa Notifications niya pagka-login, at may email din.
+    notify_user(db, user_id, "registration_approved", "Your registration was approved",
+                f"Welcome to CCDI! Your student account is ready. Your student number is {student_number}. "
+                "Log in with the email and password you used when you registered. "
+                "The accounting office will bill you once your assessment is ready.",
+                link="/student", ref_key=f"registration-approved:{reg.id}", tasks=tasks)
     db.commit()
     return {"ok": True, "student_number": student_number, "email": reg.email}
+
+
+def _status_url(reg: StudentRegistration) -> str:
+    return f"{settings.FRONTEND_URL.rstrip('/')}/registration/status/{reg.tracking_token}"
 
 
 class RejectIn(BaseModel):
@@ -480,7 +509,8 @@ class RevisionIn(BaseModel):
 
 
 @router.post("/registrations/{reg_id}/reject")
-def reject_registration(reg_id: int, body: RejectIn, db: Session = Depends(get_db), reviewer: User = Depends(approvers)):
+def reject_registration(reg_id: int, body: RejectIn, tasks: BackgroundTasks, db: Session = Depends(get_db),
+                        reviewer: User = Depends(approvers)):
     reg = _get_reg(db, reg_id)
     _ensure_open(reg)
     reg.status = "rejected"
@@ -489,11 +519,18 @@ def reject_registration(reg_id: int, body: RejectIn, db: Session = Depends(get_d
     db.execute(text("UPDATE student_registrations SET reviewed_by = :r, password_hash = NULL WHERE id = :i"),
                {"r": reviewer.id, "i": reg.id})
     db.commit()
+    # Wala pang account ang applicant, kaya email lang ang paraan para malaman niya.
+    email_only(reg.email, reg.first_name, "Your CCDI registration was not approved",
+               f"We reviewed your registration (tracking number {reg.tracking_token}) and could not approve it.\n\n"
+               f"Reason: {reg.rejection_reason}\n\n"
+               f"You can check the status here: {_status_url(reg)}\n"
+               "If you think this is a mistake, please visit the accounting office.", tasks)
     return {"ok": True}
 
 
 @router.post("/registrations/{reg_id}/request-revision")
-def request_revision(reg_id: int, body: RevisionIn, db: Session = Depends(get_db), reviewer: User = Depends(approvers)):
+def request_revision(reg_id: int, body: RevisionIn, tasks: BackgroundTasks, db: Session = Depends(get_db),
+                     reviewer: User = Depends(approvers)):
     reg = _get_reg(db, reg_id)
     _ensure_open(reg, allowed=("pending",))
     reg.status = "needs_revision"
@@ -501,4 +538,8 @@ def request_revision(reg_id: int, body: RevisionIn, db: Session = Depends(get_db
     reg.reviewed_at = datetime.now(timezone.utc)
     db.execute(text("UPDATE student_registrations SET reviewed_by = :r WHERE id = :i"), {"r": reviewer.id, "i": reg.id})
     db.commit()
+    email_only(reg.email, reg.first_name, "Your CCDI registration needs a revision",
+               f"The accounting office reviewed your registration (tracking number {reg.tracking_token}) and needs you to fix something.\n\n"
+               f"What to fix: {reg.revision_notes}\n\n"
+               f"Open this link, then upload the corrected documents: {_status_url(reg)}", tasks)
     return {"ok": True}

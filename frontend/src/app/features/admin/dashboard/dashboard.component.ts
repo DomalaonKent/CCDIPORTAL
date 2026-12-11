@@ -1,8 +1,10 @@
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { AppShell } from '../../../shared/components/app-shell/app-shell.component';
 import { AdminDashboardData, DashboardService } from '../../../core/dashboard.service';
+import { formatDate, peso } from '../../../core/format';
 
+/** Admin: nagdadagdag/nag-e-edit ng accounting staff; view only sa students, archive at reports. */
 @Component({
   selector: 'app-admin-dashboard',
   imports: [RouterLink, AppShell],
@@ -11,18 +13,10 @@ import { AdminDashboardData, DashboardService } from '../../../core/dashboard.se
 })
 export class AdminDashboard {
   private api = inject(DashboardService);
-  readonly services = ['Database', 'API', 'Auth', 'Payment Gateway'];
+  readonly peso = peso;
+  readonly date = formatDate;
   d = signal<AdminDashboardData | null>(null);
   error = signal('');
-  activePct = computed(() => {
-    const d = this.d();
-    return d && d.total_admins ? (d.active_admins / d.total_admins) * 100 : 0;
-  });
-
-  inactivePct = computed(() => {
-    const d = this.d();
-    return d && d.total_admins ? (d.inactive_admins / d.total_admins) * 100 : 0;
-  });
 
   constructor() {
     this.api.admin().subscribe({

@@ -29,8 +29,9 @@ def _rows(db: Session, sql: str, **p):
 
 @router.get("/accounting/reports")
 def reports(start: date, end: date, db: Session = Depends(get_db), _: User = Depends(staff)):
-    from .pdfs import by_course, collectibles, scholars  # iwas circular import
+    from .pdfs import aging, by_cashier, by_course, by_year_level, collectibles, scholars  # iwas circular import
     p = {"a": start, "b": end}
+    aging_rows, aging_totals = aging(db)
     col = collectibles(db)
     sch: dict[str, dict] = {}
     for r in scholars(db):
@@ -46,6 +47,11 @@ def reports(start: date, end: date, db: Session = Depends(get_db), _: User = Dep
                                   "next_due": r["next_due"].isoformat() if r["next_due"] else None}
                                  for r in sorted(col, key=lambda r: (-float(r["overdue"]), -float(r["balance"])))[:10]]},
         "scholars": sorted(sch.values(), key=lambda g: -g["amount"]),
+        "by_year_level": [{k: float(v) if isinstance(v, Decimal) else v for k, v in r.items()} for r in by_year_level(db, start, end)],
+        "by_cashier": [{**{k: float(v) if isinstance(v, Decimal) else v for k, v in r.items()}, "day": r["day"].isoformat()} for r in by_cashier(db, start, end)],
+        "aging": {"buckets": {k: round(v, 2) for k, v in aging_totals.items()}, "students": len(aging_rows),
+                  "top": [{"student_number": r["student_number"], "name": r["name"], "course": r["course"],
+                           **{k: float(r[k]) for k in ("current", "d30", "d60", "d90", "total")}} for r in aging_rows[:10]]},
         "total": _rows(db, f"SELECT coalesce(sum(t.amount),0) AS amount, count(*) AS n {PAID}", **p)[0],
         "by_channel": _rows(db, f"SELECT coalesce(t.payment_channel,'other') AS label, count(*) AS n, sum(t.amount) AS amount {PAID} GROUP BY 1 ORDER BY 1", **p),
         "by_day": _rows(db, f"SELECT {DAY} AS label, count(*) AS n, sum(t.amount) AS amount {PAID} GROUP BY 1 ORDER BY 1", **p),

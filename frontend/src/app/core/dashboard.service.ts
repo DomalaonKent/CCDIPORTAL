@@ -4,13 +4,15 @@ import { Observable } from 'rxjs';
 import { API_URL } from './config';
 
 export interface AdminDashboardData {
-  total_admins: number;
-  active_admins: number;
-  inactive_admins: number;
-  total_users: number;
+  staff_total: number;
+  staff_active: number;
+  staff_inactive: number;
   total_students: number;
-  pending_registrations: number;
-  system_health: { status: string };
+  active_students: number;
+  archived_students: number;
+  total_payments: number;
+  outstanding: number;
+  staff: { id: number; name: string; email: string; position: string; is_active: boolean; last_login_at: string | null }[];
 }
 
 export interface AccountingDashboardData {

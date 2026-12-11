@@ -29,12 +29,12 @@ export const routes: Routes = [
   },
   {
     path: 'registrations',
-    canActivate: [authGuard, roleGuard('administrator', 'accounting')],
+    canActivate: [authGuard, roleGuard('accounting')],
     loadComponent: () => import('./features/accounting/registration-approvals/registration-approvals.component').then((m) => m.RegistrationApprovals),
   },
   {
     path: 'registrations/:id',
-    canActivate: [authGuard, roleGuard('administrator', 'accounting')],
+    canActivate: [authGuard, roleGuard('accounting')],
     loadComponent: () => import('./features/accounting/registration-review/registration-review.component').then((m) => m.RegistrationReview),
   },
   {
@@ -59,7 +59,7 @@ export const routes: Routes = [
   },
     {
     path: 'accounting/payments',
-    canActivate: [authGuard, roleGuard('accounting', 'administrator')],
+    canActivate: [authGuard, roleGuard('accounting')],
     loadComponent: () => import('./features/accounting/payments/payments.component').then((m) => m.AccountingPayments),
   },
   {
@@ -79,44 +79,43 @@ export const routes: Routes = [
   },
     {
     path: 'accounting/assessments',
-    canActivate: [authGuard, roleGuard('accounting', 'administrator')],
+    canActivate: [authGuard, roleGuard('accounting')],
     loadComponent: () => import('./features/accounting/assessments/assessments.component').then((m) => m.Assessments),
   },
   {
     path: 'accounting/assessments/new',
-    canActivate: [authGuard, roleGuard('accounting', 'administrator')],
+    canActivate: [authGuard, roleGuard('accounting')],
     loadComponent: () => import('./features/accounting/assessments/new-assessment.component').then((m) => m.NewAssessment),
   },
   {
     path: 'accounting/subjects',
-    canActivate: [authGuard, roleGuard('accounting', 'administrator')],
+    canActivate: [authGuard, roleGuard('accounting')],
     loadComponent: () => import('./features/accounting/subjects/subjects.component').then((m) => m.Subjects),
   },
   {
     path: 'accounting/curriculum-presets',
-    canActivate: [authGuard, roleGuard('accounting', 'administrator')],
+    canActivate: [authGuard, roleGuard('accounting')],
     loadComponent: () => import('./features/accounting/curriculum-presets/curriculum-presets.component').then((m) => m.CurriculumPresets),
   },
   {
     path: 'accounting/scholarships',
-    canActivate: [authGuard, roleGuard('accounting', 'administrator')],
+    canActivate: [authGuard, roleGuard('accounting')],
     loadComponent: () => import('./features/accounting/scholarships/scholarships.component').then((m) => m.Scholarships),
   },
   {
     path: 'accounting/fees',
-    canActivate: [authGuard, roleGuard('accounting', 'administrator')],
+    canActivate: [authGuard, roleGuard('accounting')],
     loadComponent: () => import('./features/accounting/fee-settings/fee-settings.component').then((m) => m.FeeSettings),
   },
   {
     path: 'accounting/notifications',
-    canActivate: [authGuard, roleGuard('accounting', 'administrator')],
+    canActivate: [authGuard, roleGuard('accounting')],
     loadComponent: () => import('./features/accounting/notifications/notifications.component').then((m) => m.AccountingNotifications),
   },
   {
     path: 'student/notifications',
-    data: { view: 'notices' },
     canActivate: [authGuard, roleGuard('student')],
-    loadComponent: () => import('./features/accounting/office/office.component').then((m) => m.Office),
+    loadComponent: () => import('./features/student/notifications/notifications.component').then((m) => m.StudentNotifications),
   },
   {
     path: 'accounting/transactions',
@@ -129,6 +128,16 @@ export const routes: Routes = [
     data: { view: 'due' },
     canActivate: [authGuard, roleGuard('accounting', 'administrator')],
     loadComponent: () => import('./features/accounting/manage/manage.component').then((m) => m.Manage),
+  },
+  {
+    path: 'admin/users',
+    canActivate: [authGuard, roleGuard('administrator')],
+    loadComponent: () => import('./features/admin/users/users.component').then((m) => m.AdminUsers),
+  },
+  {
+    path: 'accounting/archive',
+    canActivate: [authGuard, roleGuard('accounting', 'administrator')],
+    loadComponent: () => import('./features/accounting/archive/archive.component').then((m) => m.StudentArchive),
   },
   {
     path: 'admin',

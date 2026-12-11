@@ -93,6 +93,71 @@
         </div>
       </section>
 
+      <section class="k-box pane" aria-labelledby="ag-h">
+        <div class="ph">
+          <h2 id="ag-h" class="k-h2">Aging of receivables <span class="k-hint">days past the due date, as of today</span></h2>
+          <app-pdf path="aging" label="Aging PDF" />
+        </div>
+        @for (c of agingBars(); track c.name) {
+          <div class="bar"><div class="bl"><span>{{ c.name }}</span><b [class.bad]="c.red">{{ peso(c.amount) }}</b></div><div class="track" [class.red]="c.red"><i [style.width.%]="c.pct"></i></div></div>
+        }
+        @if (d.aging.top.length) {
+          <div class="scroll">
+            <table class="rtbl">
+              <caption class="k-hint">Top 10 students, oldest debts first ({{ d.aging.students }} student(s) with unpaid terms in total)</caption>
+              <thead><tr><th>Student No.</th><th>Name</th><th>Course</th><th class="r">Not yet due</th><th class="r">0-30</th><th class="r">31-60</th><th class="r">Over 60</th><th class="r">Total</th></tr></thead>
+              <tbody>
+                @for (r of d.aging.top; track r.student_number) {
+                  <tr><td>{{ r.student_number }}</td><td>{{ r.name }}</td><td>{{ r.course }}</td><td class="r">{{ r.current ? peso(r.current) : '-' }}</td><td class="r">{{ r.d30 ? peso(r.d30) : '-' }}</td>
+                    <td class="r" [class.bad]="r.d60 > 0">{{ r.d60 ? peso(r.d60) : '-' }}</td><td class="r" [class.bad]="r.d90 > 0">{{ r.d90 ? peso(r.d90) : '-' }}</td><td class="r"><b>{{ peso(r.total) }}</b></td></tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        } @else { <p class="none">No unpaid terms.</p> }
+      </section>
+
+      <section class="k-box pane" aria-labelledby="yl-h">
+        <div class="ph">
+          <h2 id="yl-h" class="k-h2">By year level</h2>
+          <app-pdf [path]="'by-year-level?start=' + start() + '&end=' + end()" label="By year level PDF" />
+        </div>
+        <div class="scroll">
+          <table class="rtbl">
+            <thead><tr><th>Year level</th><th class="r">Students</th><th class="r">Payments</th><th class="r">Collected (period)</th><th class="r">Collectible</th></tr></thead>
+            <tbody>
+              @for (r of d.by_year_level; track r.year_level) {
+                <tr><td><b>Year {{ r.year_level }}</b></td><td class="r">{{ r.students }}</td><td class="r">{{ r.payments }}</td><td class="r">{{ peso(r.collected) }}</td><td class="r">{{ peso(r.collectible) }}</td></tr>
+              } @empty { <tr><td colspan="5">No students yet.</td></tr> }
+            </tbody>
+            @if (d.by_year_level.length) {
+              <tfoot><tr><th>Total</th><td class="r">{{ yearTotal().students }}</td><td class="r">{{ yearTotal().payments }}</td><td class="r">{{ peso(yearTotal().collected) }}</td><td class="r">{{ peso(yearTotal().collectible) }}</td></tr></tfoot>
+            }
+          </table>
+        </div>
+      </section>
+
+      <section class="k-box pane" aria-labelledby="cs-h">
+        <div class="ph">
+          <h2 id="cs-h" class="k-h2">Collection per cashier <span class="k-hint">daily cash report, voided receipts excluded</span></h2>
+          <app-pdf [path]="'by-cashier?start=' + start() + '&end=' + end()" label="Cashier PDF" />
+        </div>
+        <div class="scroll">
+          <table class="rtbl">
+            <thead><tr><th>Date</th><th>Cashier</th><th class="r">Receipts</th><th class="r">Cash</th><th class="r">GCash</th><th class="r">Bank</th><th class="r">Refunds</th><th class="r">Net</th></tr></thead>
+            <tbody>
+              @for (r of d.by_cashier; track r.day + r.cashier) {
+                <tr><td>{{ date(r.day) }}</td><td>{{ r.cashier }}</td><td class="r">{{ r.n }}</td><td class="r">{{ peso(r.cash) }}</td><td class="r">{{ peso(r.gcash) }}</td><td class="r">{{ peso(r.bank) }}</td>
+                  <td class="r" [class.bad]="r.refunds > 0">{{ r.refunds ? peso(r.refunds) : '-' }}</td><td class="r"><b>{{ peso(r.net) }}</b></td></tr>
+              } @empty { <tr><td colspan="8">No payments in this period.</td></tr> }
+            </tbody>
+            @if (d.by_cashier.length) {
+              <tfoot><tr><th colspan="2">Total</th><td class="r">{{ cashierTotal().n }}</td><td class="r">{{ peso(cashierTotal().cash) }}</td><td class="r">{{ peso(cashierTotal().gcash) }}</td><td class="r">{{ peso(cashierTotal().bank) }}</td><td class="r">{{ peso(cashierTotal().refunds) }}</td><td class="r">{{ peso(cashierTotal().net) }}</td></tr></tfoot>
+            }
+          </table>
+        </div>
+      </section>
+
       <section class="k-box pane" aria-labelledby="sc-h">
         <div class="ph">
           <h2 id="sc-h" class="k-h2">Scholarships <span class="k-hint">active assessments</span></h2>

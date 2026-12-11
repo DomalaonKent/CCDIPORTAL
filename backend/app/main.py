@@ -1,11 +1,27 @@
+import asyncio
+from contextlib import asynccontextmanager
+
 from fastapi import Depends, FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from . import accounting, auth, catalog, manage, office, pdfs, password_reset, portal, registration, student_payments
+from . import (accounting, archive, auth, catalog, ledger_ops, manage, my_notifications, office, pdfs, password_reset,
+               portal, registration, reminders, student_payments, users)
 from .config import settings
 from .deps import require_roles
 
-app = FastAPI(title="CCDIPORTAL API")
+
+@asynccontextmanager
+async def lifespan(_: FastAPI):
+    # Background job: paalala sa due date (tingnan ang reminders.py). I-off gamit ang REMINDERS_ENABLED=false sa .env
+    task = asyncio.create_task(reminders.reminder_loop()) if settings.REMINDERS_ENABLED else None
+    try:
+        yield
+    finally:
+        if task:
+            task.cancel()
+
+
+app = FastAPI(title="CCDIPORTAL API", lifespan=lifespan)
 
 app.add_middleware(
     CORSMiddleware,
@@ -19,6 +35,7 @@ app.include_router(auth.router)
 app.include_router(registration.router)
 app.include_router(password_reset.router)
 app.include_router(portal.router)
+app.include_router(my_notifications.router)
 app.include_router(student_payments.router)
 app.include_router(student_payments.accounting_router, dependencies=[Depends(accounting.payment_guard)])
 app.include_router(accounting.router)
@@ -26,6 +43,10 @@ app.include_router(office.router)
 app.include_router(catalog.router)
 app.include_router(pdfs.router)
 app.include_router(manage.router)
+app.include_router(reminders.router)
+app.include_router(ledger_ops.router)
+app.include_router(archive.router)
+app.include_router(users.router)
 
 
 # --- Role guard demos (palitan ng totoong routers mamaya) ---

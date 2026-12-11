@@ -3,6 +3,7 @@ import { Component, inject, signal } from '@angular/core';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { parseApiErrors } from '../../../core/api-errors';
 import { API_URL } from '../../../core/config';
+import { AuthService } from '../../../core/auth.service';
 import { formatDate, peso } from '../../../core/format';
 import { AppShell } from '../../../shared/components/app-shell/app-shell.component';
 import { Icon } from '../../../shared/components/icon/icon.component';
@@ -35,11 +36,13 @@ const STATUS: Record<string, [string, string]> = {
             @for (t of data(); track t.term_name) {
               <li class="k-row due">
                 <div><h3>{{ t.term_name }}</h3><p>{{ t.due_date ? 'Currently due ' + date(t.due_date) : 'No due date yet' }}</p></div>
+@if (!isAdmin) {
                 <div class="acts">
                   <label class="sr" [attr.for]="'d-' + t.term_name">Due date for {{ t.term_name }}</label>
                   <input [id]="'d-' + t.term_name" #d class="k-input" type="date" [value]="t.due_date || ''" />
                   <button type="button" class="k-btn k-btn--primary" (click)="setDue(t.term_name, d.value)">Save date</button>
                 </div>
+                }
               </li>
             } @empty { <li class="k-empty">No active payment periods yet. Create an assessment for a student first.</li> }
           </ul>
@@ -47,7 +50,7 @@ const STATUS: Record<string, [string, string]> = {
           <section class="k-box filters" aria-label="Filter transactions">
             <div class="k-field"><label for="t-a">From</label><input id="t-a" #a class="k-input" type="date" [value]="start" /></div>
             <div class="k-field"><label for="t-b">To</label><input id="t-b" #b class="k-input" type="date" [value]="end" /></div>
-            <div class="k-field"><label for="t-k">Type</label><select id="t-k" #k class="k-select"><option value="">All</option><option value="payment">Payments</option><option value="charge">Charges</option></select></div>
+            <div class="k-field"><label for="t-k">Type</label><select id="t-k" #k class="k-select"><option value="">All</option><option value="payment">Payments</option><option value="charge">Charges</option><option value="refund">Refunds</option><option value="adjustment">Adjustments</option></select></div>
             <div class="k-field grow"><label for="t-q">Search</label><input id="t-q" #q class="k-input" placeholder="Last name, student number or OR" (keyup.enter)="search(a.value, b.value, k.value, q.value)" /></div>
             <button type="button" class="k-btn k-btn--primary" (click)="search(a.value, b.value, k.value, q.value)"><app-icon name="search" [size]="16" /> Search</button>
           </section>
@@ -57,7 +60,7 @@ const STATUS: Record<string, [string, string]> = {
             @if (p.items.length) {
               <ul class="k-rows">
                 @for (t of p.items; track t.id) {
-                  <li class="k-row tx" [style.--tone]="t.kind === 'payment' ? '#16a34a' : '#9aa6bd'">
+                  <li class="k-row tx" [style.--tone]="t.kind === 'payment' ? '#16a34a' : t.kind === 'refund' ? '#dc2626' : '#9aa6bd'">
                     <span class="d">{{ date(t.created_at) }}</span>
                     <div class="who"><h3>{{ t.name }}</h3><p>{{ kind(t.kind) }}, {{ t.ref }}</p></div>
                     <span class="amt" [class.ok]="t.kind === 'payment'">{{ t.kind === 'payment' ? '+' : '' }}{{ peso(t.amount) }}</span>
@@ -97,6 +100,8 @@ const STATUS: Record<string, [string, string]> = {
 })
 export class Manage {
   private http = inject(HttpClient);
+  /** View only ang admin; accounting lang ang nagpapalit ng due date. */
+  readonly isAdmin = inject(AuthService).user()?.role === 'administrator';
   readonly peso = peso;
   readonly date = formatDate;
   readonly isDue = inject(ActivatedRoute).snapshot.data['view'] === 'due';

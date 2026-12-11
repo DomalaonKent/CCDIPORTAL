@@ -12,3 +12,5 @@
 .dates .full { grid-column: 1 / -1; }
 @media (max-width: 520px) { .dates { grid-template-columns: 1fr; } }
 .reach { padding: .75rem 1rem; border-radius: .75rem; background: var(--brand-soft); color: #1a2f78; font-size: .9375rem; }
+.hbtns { display: flex; flex-wrap: wrap; gap: .5rem; }
+.auto { margin-top: -.5rem; }

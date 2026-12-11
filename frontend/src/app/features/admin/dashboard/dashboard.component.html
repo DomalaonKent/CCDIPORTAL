@@ -1,9 +1,9 @@
-    <app-shell>
+<app-shell>
       <div class="wrap">
         <div class="head">
           <div>
             <h1>Admin Dashboard</h1>
-            <p class="sub">Welcome to your administration center</p>
+            <p class="sub">Manage accounting staff and view student accounts, the archive and financial reports.</p>
           </div>
         </div>
 
@@ -12,61 +12,58 @@
         } @else {
           <div class="grid4">
             <div class="stat">
-              <p class="cap">Total Admins</p>
-              <p class="val">{{ d()?.total_admins ?? 0 }}</p>
-              <p class="xs muted">{{ d()?.active_admins ?? 0 }} active</p>
+              <p class="cap">Accounting Staff</p>
+              <p class="val">{{ d()?.staff_active ?? 0 }}</p>
+              <p class="xs muted">active, {{ d()?.staff_inactive ?? 0 }} deactivated</p>
             </div>
             <div class="stat">
-              <p class="cap">Total Users</p>
-              <p class="val">{{ d()?.total_users ?? 0 }}</p>
-              <p class="xs muted">{{ d()?.total_students ?? 0 }} students</p>
+              <p class="cap">Active Students</p>
+              <p class="val">{{ d()?.active_students ?? 0 }}</p>
+              <p class="xs muted">of {{ d()?.total_students ?? 0 }} students</p>
             </div>
             <div class="stat">
-              <p class="cap">Pending Registrations</p>
-              <p class="val" [class.amber]="(d()?.pending_registrations ?? 0) > 0">{{ d()?.pending_registrations ?? 0 }}</p>
-              <p class="xs muted">Waiting for review</p>
+              <p class="cap">Total Collected</p>
+              <p class="val green">{{ peso(d()?.total_payments ?? 0) }}</p>
+              <p class="xs muted">Paid payments</p>
             </div>
             <div class="stat">
-              <p class="cap">System Status</p>
-              <p class="val green">Operational</p>
-              <p class="xs muted">All systems healthy</p>
+              <p class="cap">Outstanding Balance</p>
+              <p class="val" [class.amber]="(d()?.outstanding ?? 0) > 0">{{ peso(d()?.outstanding ?? 0) }}</p>
+              <p class="xs muted">{{ d()?.archived_students ?? 0 }} students in the archive</p>
             </div>
           </div>
 
           <div class="grid2">
             <div class="card pad">
               <h2>Quick Actions</h2>
-              <p class="xs muted sp">Common administrative tasks</p>
+              <p class="xs muted sp">Student accounts, the archive and reports are view only. Accounting staff handle the changes.</p>
               <div class="grid2 tiles">
-                <a routerLink="/registrations" class="tile">Registration Approvals</a>
-                <span class="tile off">View Staffs <span class="soon">Soon</span></span>
-                <span class="tile off">Manage Notifications <span class="soon">Soon</span></span>
-                <span class="tile off">Student Archive <span class="soon">Soon</span></span>
+                <a routerLink="/admin/users" class="tile">Add or edit accounting staff</a>
+                <a routerLink="/accounting/students" class="tile">View student accounts</a>
+                <a routerLink="/accounting/archive" class="tile">View student archive</a>
+                <a routerLink="/accounting/reports" class="tile">View financial reports</a>
               </div>
             </div>
 
             <div class="card pad">
               <div class="between">
-                <h2>System Status</h2>
-                <span class="badge b-green">Real-time</span>
+                <h2>Accounting Staff</h2>
+                <a routerLink="/admin/users" class="xs link">Manage</a>
               </div>
-              <div class="ok-box">
-                <p class="sm strong">All Systems Operational</p>
-                <p class="xs">All services are running normally</p>
-              </div>
-              <div class="svc">
-                @for (s of services; track s) {
-                  <div class="svc-row"><span><i class="dot"></i>{{ s }}</span><span class="badge b-green">Online</span></div>
-                }
-              </div>
-              <p class="cap sp2">Admin Roles</p>
-              <div class="meter"><span>Active Admins</span><b>{{ d()?.active_admins ?? 0 }}</b></div>
-              <div class="track"><div class="fill blue-bg" [style.width.%]="activePct()"></div></div>
-              <div class="meter"><span>Inactive Admins</span><b>{{ d()?.inactive_admins ?? 0 }}</b></div>
-              <div class="track"><div class="fill gray-bg" [style.width.%]="inactivePct()"></div></div>
+              @if (!d()?.staff?.length) {
+                <p class="xs muted">No accounting staff yet. Add one from the Accounting Staff page.</p>
+              } @else {
+                <ul class="staff">
+                  @for (s of d()!.staff; track s.id) {
+                    <li>
+                      <span class="who"><b>{{ s.name }}</b><small>{{ s.position }}, {{ s.last_login_at ? 'last sign-in ' + date(s.last_login_at) : 'never signed in' }}</small></span>
+                      <span class="badge" [class.b-green]="s.is_active" [class.b-gray]="!s.is_active">{{ s.is_active ? 'Active' : 'Deactivated' }}</span>
+                    </li>
+                  }
+                </ul>
+              }
             </div>
           </div>
         }
       </div>
     </app-shell>
-  

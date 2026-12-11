@@ -11,7 +11,7 @@ from datetime import date, datetime, timezone
 from decimal import Decimal
 from pathlib import Path
 
-from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, UploadFile, status
+from fastapi import APIRouter, BackgroundTasks, Depends, File, Form, HTTPException, Query, UploadFile, status
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 from sqlalchemy import text
@@ -21,6 +21,7 @@ from .config import settings
 from .db import get_db
 from .deps import require_roles
 from .models import User
+from .notify import notify_student, peso
 from .portal import SEMESTER_LABEL, YEAR_LABEL, num
 from .registration import ALLOWED_EXT, MAX_FILE_BYTES, field_error
 
@@ -549,7 +550,7 @@ def cashier(db: Session = Depends(get_db), user: User = Depends(verifiers)) -> U
 
 
 @accounting_router.post("/{tx_id}/approve")
-def approve_payment(tx_id: int, db: Session = Depends(get_db), user: User = Depends(cashier)):
+def approve_payment(tx_id: int, tasks: BackgroundTasks, db: Session = Depends(get_db), user: User = Depends(cashier)):
     tx = _lock_open_payment(db, tx_id)
     meta = tx["meta"] or {}
     if not meta.get("proof_path"):  # bawal i-approve kapag walang proof of payment
@@ -596,16 +597,27 @@ def approve_payment(tx_id: int, db: Session = Depends(get_db), user: User = Depe
         {"sid": tx["student_id"], "aid": tx["assessment_id"], "tid": tx_id, "amt": tx["amount"],
          "pm": meta.get("method", "bank_transfer"), "ref": meta.get("bank_reference"), "uid": user.id},
     )
+    left = sum(_cents(t["balance"]) for t in terms) - _cents(tx["amount"])  # natitira pagkatapos ng bayad na ito
+    notify_student(
+        db, tx["student_id"], "payment_approved", "Your payment was approved",
+        f"We received and approved your payment of {peso(tx['amount'])} (official receipt OR-{year}-{tx_id:06d}). "
+        + (f"Your remaining balance is {peso(max(left, 0) / 100)}." if left > 0 else "Your account is fully paid. Thank you!"),
+        link="/student/transactions", ref_key=f"payment-approved:{tx_id}", tasks=tasks)
     db.commit()
     return {"id": tx_id, "status": "paid", "allocation": ledger}
 
 
 @accounting_router.post("/{tx_id}/reject")
-def reject_payment(tx_id: int, body: RejectIn, db: Session = Depends(get_db), user: User = Depends(cashier)):
-    _lock_open_payment(db, tx_id)
+def reject_payment(tx_id: int, body: RejectIn, tasks: BackgroundTasks, db: Session = Depends(get_db), user: User = Depends(cashier)):
+    tx = _lock_open_payment(db, tx_id)
     db.execute(
         text("UPDATE transactions SET status = 'failed', recorded_by = :uid, meta = meta || CAST(:m AS jsonb) WHERE id = :id"),
         {"id": tx_id, "uid": user.id, "m": json.dumps({"rejection_reason": body.reason.strip(), "rejected_by": user.full_name})},
     )
+    notify_student(
+        db, tx["student_id"], "payment_rejected", "Your payment was not approved",
+        f"We could not approve your payment of {peso(tx['amount'])}. Reason: {body.reason.strip()}. "
+        "You can submit a new payment from the Make Payment page.",
+        link="/student/payment", ref_key=f"payment-rejected:{tx_id}", tasks=tasks)
     db.commit()
     return {"id": tx_id, "status": "failed"}

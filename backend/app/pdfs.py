@@ -586,6 +586,102 @@ def scholars_pdf(db: Session = Depends(get_db), _: User = Depends(staff)):
     return send(story, "scholars", wide=True, label="Scholarship Report")
 
 
+# ------------------------------------------------------------------ cashier / year level / aging
+CASH_DAY = """SELECT {DAY} AS day, coalesce(d.first_name || ' ' || d.last_name, 'Unknown') AS cashier,
+   count(*) FILTER (WHERE t.kind = 'payment') AS n,
+   coalesce(sum(t.amount) FILTER (WHERE t.kind = 'payment' AND t.payment_channel = 'cash'), 0) AS cash,
+   coalesce(sum(t.amount) FILTER (WHERE t.kind = 'payment' AND t.payment_channel = 'gcash'), 0) AS gcash,
+   coalesce(sum(t.amount) FILTER (WHERE t.kind = 'payment' AND t.payment_channel = 'bank'), 0) AS bank,
+   coalesce(sum(t.amount) FILTER (WHERE t.kind = 'payment'), 0) AS total,
+   coalesce(sum(t.amount) FILTER (WHERE t.kind = 'refund'), 0) AS refunds
+ FROM transactions t LEFT JOIN v_user_directory d ON d.user_id = t.recorded_by
+ WHERE t.kind IN ('payment', 'refund') AND t.status = 'paid' AND {DAY} BETWEEN :a AND :b
+ GROUP BY 1, 2 ORDER BY 1, 2""".replace("{DAY}", DAY)
+
+
+def by_cashier(db: Session, start: date, end: date):
+    """Daily cash report: bawat araw at bawat cashier, hati-hati ayon sa paraan ng bayad, bawas ang refund. Hindi kasama ang void."""
+    return [{**r, "net": r["total"] - r["refunds"]} for r in q(db, CASH_DAY, a=start, b=end)]
+
+
+@router.get("/by-cashier")
+def by_cashier_pdf(start: date, end: date, db: Session = Depends(get_db), _: User = Depends(staff)):
+    rows = by_cashier(db, start, end)
+    tot = {k: sum(float(r[k]) for r in rows) for k in ("cash", "gcash", "bank", "total", "refunds", "net")}
+    body = [[r["day"], r["cashier"], r["n"], money(r["cash"]), money(r["gcash"]), money(r["bank"]), money(r["refunds"]) if r["refunds"] else "-",
+             money(r["net"])] for r in rows]
+    if rows:
+        body.append(["TOTAL", "", sum(r["n"] for r in rows), money(tot["cash"]), money(tot["gcash"]), money(tot["bank"]), money(tot["refunds"]), money(tot["net"])])
+    story = head("Collection per Cashier (Daily Cash Report)", f"{start} to {end}; voided receipts are not included", wide=True)
+    story += cards([("Net collected", money(tot["net"]), "after refunds", GREEN), ("Cash on hand", money(tot["cash"]), "cash payments", None),
+                    ("Refunds", money(tot["refunds"]), "returned to students", RED)], wide=True)
+    story.append(table(["Date", "Cashier", "Receipts", "Cash", "GCash", "Bank", "Refunds", "Net"], body,
+                       [75, 170, 60, 105, 105, 105, 90, 105], right=(2, 3, 4, 5, 6, 7), total=bool(body)))
+    return send(story, f"by_cashier_{start}_{end}", wide=True, label="Collection per Cashier")
+
+
+BY_YEAR = f"""SELECT y.lvl AS year_level,
+   (SELECT count(*) FROM students s2 WHERE s2.year_level = y.lvl AND s2.deleted_at IS NULL) AS students,
+   coalesce((SELECT count(*) FROM transactions t JOIN students s3 ON s3.id = t.student_id
+      WHERE s3.year_level = y.lvl AND t.kind = 'payment' AND t.status = 'paid' AND {DAY} BETWEEN :a AND :b), 0) AS payments,
+   coalesce((SELECT sum(t.amount) FROM transactions t JOIN students s3 ON s3.id = t.student_id
+      WHERE s3.year_level = y.lvl AND t.kind = 'payment' AND t.status = 'paid' AND {DAY} BETWEEN :a AND :b), 0) AS collected,
+   coalesce((SELECT sum(a.balance) FROM accounts a JOIN students s4 ON s4.id = a.student_id
+      WHERE s4.year_level = y.lvl AND s4.deleted_at IS NULL), 0) AS collectible
+ FROM generate_series(1, 6) AS y(lvl)"""
+
+
+def by_year_level(db: Session, start: date, end: date):
+    return [r for r in q(db, f"{BY_YEAR} ORDER BY y.lvl", a=start, b=end) if r["students"]]
+
+
+@router.get("/by-year-level")
+def by_year_level_pdf(start: date, end: date, db: Session = Depends(get_db), _: User = Depends(staff)):
+    rows = by_year_level(db, start, end)
+    got, owed = sum(float(r["collected"]) for r in rows), sum(float(r["collectible"]) for r in rows)
+    body = [[f"Year {r['year_level']}", r["students"], r["payments"], money(r["collected"]), money(r["collectible"])] for r in rows]
+    if rows:
+        body.append(["TOTAL", sum(r["students"] for r in rows), sum(r["payments"] for r in rows), money(got), money(owed)])
+    story = head("Report by Year Level", f"Collections from {start} to {end}; collectibles as of today", wide=True)
+    story += cards([("Collected", money(got), "in this period", GREEN), ("Collectible", money(owed), "as of today", RED)], wide=True)
+    story.append(table(["Year level", "Students", "Payments", "Collected", "Collectible"], body, [170, 100, 100, 200, 200], right=(1, 2, 3, 4), total=bool(body)))
+    return send(story, f"by_year_level_{start}_{end}", wide=True, label="Report by Year Level")
+
+
+AGING = """SELECT s.student_number, s.last_name || ', ' || s.first_name AS name, coalesce(c.code, '-') AS course,
+   coalesce(sum(pt.balance) FILTER (WHERE pt.due_date IS NULL OR pt.due_date > {T}), 0) AS current,
+   coalesce(sum(pt.balance) FILTER (WHERE pt.due_date <= {T} AND {T} - pt.due_date <= 30), 0) AS d30,
+   coalesce(sum(pt.balance) FILTER (WHERE {T} - pt.due_date BETWEEN 31 AND 60), 0) AS d60,
+   coalesce(sum(pt.balance) FILTER (WHERE {T} - pt.due_date > 60), 0) AS d90,
+   sum(pt.balance) AS total
+ FROM student_payment_terms pt JOIN student_assessments sa ON sa.id = pt.assessment_id AND sa.status = 'active'
+ JOIN students s ON s.id = sa.student_id AND s.deleted_at IS NULL LEFT JOIN courses c ON c.id = s.course_id
+ WHERE pt.balance > 0 GROUP BY s.id, c.code
+ ORDER BY coalesce(sum(pt.balance) FILTER (WHERE {T} - pt.due_date > 60), 0) DESC, sum(pt.balance) DESC, s.last_name""".replace("{T}", "(now() AT TIME ZONE 'Asia/Manila')::date")
+
+
+def aging(db: Session):
+    """Aging ng receivables ayon sa dami ng araw na lampas sa due date: 0-30, 31-60, higit 60. May 'Not yet due' din."""
+    rows = q(db, AGING)
+    keys = ("current", "d30", "d60", "d90", "total")
+    return rows, {k: sum(float(r[k]) for r in rows) for k in keys}
+
+
+@router.get("/aging")
+def aging_pdf(db: Session = Depends(get_db), _: User = Depends(staff)):
+    rows, t = aging(db)
+    body = [[r["student_number"], r["name"], r["course"], money(r["current"]) if r["current"] else "-", money(r["d30"]) if r["d30"] else "-",
+             money(r["d60"]) if r["d60"] else "-", money(r["d90"]) if r["d90"] else "-", money(r["total"])] for r in rows]
+    if rows:
+        body.append(["", "TOTAL", "", money(t["current"]), money(t["d30"]), money(t["d60"]), money(t["d90"]), money(t["total"])])
+    story = head("Aging of Receivables", "Unpaid payment terms by days past the due date, as of today", wide=True)
+    story += cards([("Not yet due", money(t["current"]), "", None), ("0-30 days", money(t["d30"]), "overdue", None),
+                    ("31-60 days", money(t["d60"]), "overdue", RED), ("Over 60 days", money(t["d90"]), "overdue", RED)], wide=True)
+    story.append(table(["Student No.", "Name", "Course", "Not yet due", "0-30 days", "31-60 days", "Over 60", "Total"], body,
+                       [75, 170, 55, 95, 95, 95, 95, 100], right=(3, 4, 5, 6, 7), total=bool(body)))
+    return send(story, "aging", wide=True, label="Aging of Receivables")
+
+
 # ------------------------------------------------------------------ account approval slip
 REG_ROOT = __import__("pathlib").Path(__file__).resolve().parent.parent / "storage"
 

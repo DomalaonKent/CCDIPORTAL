@@ -8,6 +8,7 @@ from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from .accounting import only, staff
+from .archive import log_status
 from .db import get_db
 from .models import User
 from .security import hash_password
@@ -96,7 +97,7 @@ def _email_free(db: Session, email: str, sid: int = 0):
 
 
 @router.post("/students", status_code=201)
-def add_student(b: StudentIn, db: Session = Depends(get_db), _: User = Depends(assessor)):
+def add_student(b: StudentIn, db: Session = Depends(get_db), user: User = Depends(assessor)):
     _email_free(db, b.email)
     year = date.today().year
     db.execute(text("SELECT pg_advisory_xact_lock(7001)"))  # iwas dobleng student number
@@ -109,19 +110,23 @@ def add_student(b: StudentIn, db: Session = Depends(get_db), _: User = Depends(a
         VALUES (:u,:n,:f,:l,:c,:y,CURRENT_DATE) RETURNING id"""),
         {"u": uid, "n": f"{year}-{n:04d}", "f": b.first_name, "l": b.last_name, "c": b.course_id, "y": b.year_level}).scalar()
     db.execute(text("INSERT INTO accounts (student_id, account_number) VALUES (:s,:a)"), {"s": sid, "a": f"ACC-{year}-{sid:04d}"})
+    log_status(db, sid, None, "active", "Student added", user.id)
     db.commit()
     return {"id": sid, "password": password}
 
 
 @router.put("/students/{sid}")
-def edit_student(sid: int, b: StudentIn, db: Session = Depends(get_db), _: User = Depends(assessor)):
+def edit_student(sid: int, b: StudentIn, db: Session = Depends(get_db), user: User = Depends(assessor)):
     _email_free(db, b.email, sid)
+    old = db.execute(text("SELECT status::text FROM students WHERE id = :i FOR UPDATE"), {"i": sid}).scalar()
     uid = db.execute(text("""UPDATE students SET first_name=:f, last_name=:l, course_id=:c, year_level=:y,
         status=CAST(:st AS student_status) WHERE id=:i RETURNING user_id"""),
         {"f": b.first_name, "l": b.last_name, "c": b.course_id, "y": b.year_level, "st": b.status, "i": sid}).scalar()
     if not uid:
         raise HTTPException(404, "Student not found.")
     db.execute(text("UPDATE users SET email=:e WHERE id=:u"), {"e": b.email, "u": uid})
+    if old != b.status:  # may history ang bawat pagbabago ng status
+        log_status(db, sid, old, b.status, "Changed in Edit student", user.id)
     db.commit()
     return {"id": sid}
 

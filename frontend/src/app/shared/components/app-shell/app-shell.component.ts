@@ -1,8 +1,10 @@
 import { Component, computed, inject, signal } from '@angular/core';
+import { HttpClient } from '@angular/common/http';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Router, RouterLink } from '@angular/router';
 import { filter, map } from 'rxjs';
 import { AuthService } from '../../../core/auth.service';
+import { API_URL } from '../../../core/config';
 import { Icon, IconName } from '../icon/icon.component';
 
 interface SubPage { path: string; label: string }
@@ -19,6 +21,14 @@ interface NavItem { label: string; icon: IconName; link?: string; exact?: boolea
 export class AppShell {
   auth = inject(AuthService);
   private router = inject(Router);
+  private http = inject(HttpClient);
+
+  /** Bilang ng hindi pa nababasang abiso ng student (para sa badge ng Notifications). */
+  unread = signal(0);
+  private refreshUnread = (): void => {
+    if (this.auth.user()?.role !== 'student') return;
+    this.http.get<{ unread: number }>(`${API_URL}/student/notifications/unread-count`).subscribe({ next: (r) => this.unread.set(r.unread), error: () => undefined });
+  };
 
   /** Sa maliit na screen, sarado muna ang sidebar. */
   closed = signal(typeof window !== 'undefined' && window.innerWidth <= 860);
@@ -28,6 +38,12 @@ export class AppShell {
     this.router.events.pipe(filter((e) => e instanceof NavigationEnd), map(() => this.router.url.split('?')[0].split('#')[0])),
     { initialValue: this.router.url.split('?')[0].split('#')[0] },
   );
+
+  constructor() {
+    this.refreshUnread();
+    this.router.events.pipe(filter((e) => e instanceof NavigationEnd)).subscribe(this.refreshUnread);
+    window.addEventListener('ccdi:notifications-changed', this.refreshUnread);
+  }
 
   home = computed(() => this.auth.homeFor(this.auth.user()?.role ?? 'student'));
   roleLabel = computed(() => ({ administrator: 'Administrator', accounting: 'Accounting', student: 'Student' })[this.auth.user()?.role ?? 'student']);
@@ -40,19 +56,21 @@ export class AppShell {
   nav = computed<NavItem[]>(() => {
     switch (this.auth.user()?.role) {
       case 'administrator':
+        // Admin: nagdadagdag/nag-e-edit lang ng accounting staff at tumitingin (view only) sa students, archive at reports.
         return [
-          { label: 'Dashboard', icon: 'layout-dashboard', link: '/admin', exact: true },
-          { label: 'Registration Approvals', icon: 'clipboard-check', link: '/registrations' },
-          { label: 'Users', icon: 'users' },
-          { label: 'Student Accounts', icon: 'receipt', link: '/accounting/students' },
-          { label: 'Student Archive', icon: 'layers' },
+          { label: 'Admin Dashboard', icon: 'layout-dashboard', link: '/admin', exact: true },
+          { label: 'Accounting Staff', icon: 'users', link: '/admin/users' },
+          { label: 'Student Accounts', icon: 'receipt', link: '/accounting/students',
+            sub: [{ path: '/accounting/transactions', label: 'Transactions' }, { path: '/accounting/due-dates', label: 'Due Dates' }] },
+          { label: 'Student Archive', icon: 'layers', link: '/accounting/archive' },
           { label: 'Financial Reports', icon: 'bar-chart', link: '/accounting/reports' },
         ];
-            case 'accounting':
+      case 'accounting':
         return [
           { label: 'Accounting Dashboard', icon: 'layout-dashboard', link: '/accounting', exact: true },
           { label: 'Student Accounts', icon: 'receipt', link: '/accounting/students',
             sub: [{ path: '/accounting/transactions', label: 'Transactions' }, { path: '/accounting/due-dates', label: 'Due Dates' }] },
+          { label: 'Student Archive', icon: 'layers', link: '/accounting/archive' },
           { label: 'Assessments', icon: 'clipboard-check', link: '/accounting/assessments',
             sub: [{ path: '/accounting/assessments/new', label: 'New Assessment' }] },
           { label: 'Approvals', icon: 'credit-card', children: [

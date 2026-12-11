@@ -5,6 +5,7 @@ import { AppShell } from '../../../shared/components/app-shell/app-shell.compone
 import { Icon } from '../../../shared/components/icon/icon.component';
 import { PdfButton } from '../../../shared/components/pdf-button.component';
 import { StudentForm } from '../manage/student-form.component';
+import { LedgerActions } from './ledger-actions.component';
 import { parseApiErrors } from '../../../core/api-errors';
 import { API_URL } from '../../../core/config';
 import { formatDate, peso } from '../../../core/format';
@@ -20,7 +21,7 @@ const schoolYear = () => { const d = new Date(); const y = d.getFullYear(); retu
 /** Student Fee Management: hanapin ang student, tingnan ang balance, tumanggap ng bayad, gumawa ng assessment. */
 @Component({
   selector: 'app-accounting-students',
-  imports: [AppShell, RouterLink, PdfButton, StudentForm, Icon],
+  imports: [AppShell, RouterLink, PdfButton, StudentForm, Icon, LedgerActions],
   templateUrl: './students.component.html',
   styleUrl: './students.component.scss',
 })
@@ -47,6 +48,8 @@ export class AccountingStudents {
     return { dr: rows.reduce((a, r) => a + r.debit, 0), cr: rows.reduce((a, r) => a + r.credit, 0) };
   });
   /** Ledger figure: 2 decimals, walang peso sign (naka-align sa ledger font). */
+  /** Pagkatapos ng adjustment/refund/void: ipakita ang mensahe at i-refresh ang student. */
+  ledgerSaved(message: string): void { this.ok.set(true); this.msg.set(message); this.loadOne(); }
   fig = (v: number) => (v ?? 0).toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   preview = signal<any>(null);
   msg = signal('');

@@ -40,7 +40,8 @@ def payment_guard(request: Request, user: User = Depends(get_current_user)):
 @router.get("/me")
 def me(user: User = Depends(staff)):
     p = position(user)
-    return {"position": p, "can_assess": p == "Accounting Staff", "can_pay": p == "Cashier"}
+    return {"position": p, "can_assess": p == "Accounting Staff", "can_pay": p == "Cashier",
+            "can_adjust": p == "Accounting Staff", "can_refund": p == "Cashier", "can_void": p == "Cashier"}
 
 
 PAY = """(

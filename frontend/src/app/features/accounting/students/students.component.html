@@ -102,6 +102,8 @@
         } @else { <p class="none">No posted entries yet.</p> }
       </section>
 
+      @if (me()) { <app-ledger-actions [sid]="x.student.id" [rows]="x.transactions" [flags]="me()" [balance]="x.student.balance" (saved)="ledgerSaved($event)" /> }
+
       <section class="k-box pane" aria-labelledby="lg-h">
         <h2 id="lg-h" class="k-h2">Transaction history</h2>
         @if (x.transactions.length) {

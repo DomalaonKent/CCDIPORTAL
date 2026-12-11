@@ -5,8 +5,14 @@
         <h1>Notifications</h1>
         <p class="k-sub">Messages that appear on students’ accounts. Drafts stay hidden until you publish them.</p>
       </div>
-      <button type="button" class="k-btn k-btn--primary" (click)="openNew()"><app-icon name="plus" [size]="16" /> New notification</button>
+      <div class="hbtns">
+        <button type="button" class="k-btn" [disabled]="reminding()" (click)="sendReminders()" title="Sends the automatic due-date reminders now. Students who already got one are skipped.">
+          <app-icon name="bell" [size]="16" /> {{ reminding() ? 'Sending…' : 'Send due-date reminders now' }}</button>
+        <button type="button" class="k-btn k-btn--primary" (click)="openNew()"><app-icon name="plus" [size]="16" /> New notification</button>
+      </div>
     </div>
+
+    <p class="auto k-hint">Automatic notifications (registration decisions, payment approvals, due dates) go straight to each student and are not listed here.</p>
 
     <div class="bar">
       <div class="k-seg" role="group" aria-label="Filter by status">
@@ -117,8 +123,9 @@
         </fieldset>
 
         <fieldset class="k-field fs">
-          <legend class="k-legend">Courses <span class="k-hint">(none selected = every course)</span></legend>
+          <legend class="k-legend">Courses <span class="k-hint">(“All courses” = everyone; or pick specific ones)</span></legend>
           <div class="k-pills">
+            <button type="button" class="k-pill k-pill--all" [attr.aria-pressed]="!form().courses.length" (click)="set('courses', [])">All courses</button>
             @for (c of courses(); track c.id) {
               <button type="button" class="k-pill" [attr.aria-pressed]="form().courses.includes(c.code)" (click)="toggleCourse(c.code)">{{ c.code }}</button>
             } @empty { <span class="k-hint">No courses found.</span> }
@@ -126,8 +133,9 @@
         </fieldset>
 
         <fieldset class="k-field fs">
-          <legend class="k-legend">Year levels <span class="k-hint">(none selected = all years)</span></legend>
+          <legend class="k-legend">Year levels <span class="k-hint">(“All years” = everyone; or pick specific ones)</span></legend>
           <div class="k-pills">
+            <button type="button" class="k-pill k-pill--all" [attr.aria-pressed]="!form().years.length" (click)="set('years', [])">All years</button>
             @for (y of yearOptions; track y) {
               <button type="button" class="k-pill" [attr.aria-pressed]="form().years.includes(y)" (click)="toggleYear(y)">{{ ord(y) }} year</button>
             }

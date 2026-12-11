@@ -18,6 +18,13 @@ class Settings(BaseSettings):
     SMTP_PASSWORD: str = ""
     SMTP_FROM: str = ""
 
+    # Automatic na paalala sa due date (email + notification sa student)
+    REMINDERS_ENABLED: bool = True
+    REMINDER_DAYS_BEFORE: int = 3          # ilang araw bago ang due date magsisimula ang paalala
+    REMINDER_OVERDUE_REPEAT_DAYS: int = 7  # ulit ng paalala kapag lagpas na sa due date
+    REMINDER_HOUR: int = 8                 # oras (Asia/Manila) na puwede nang magpadala
+    REMINDER_INTERVAL_MINUTES: int = 60    # gaano kadalas titingin ang background job
+
     # Payment instructions na makikita ng student sa Make Payment page (lagyan ng totoong detalye sa .env)
     BANK_NAME: str = ""
     BANK_ACCOUNT_NAME: str = ""

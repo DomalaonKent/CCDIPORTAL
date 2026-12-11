@@ -25,6 +25,7 @@
           <a [routerLink]="n.link" [class.on]="isOn(n)" [attr.aria-current]="isOn(n) ? 'page' : null" (click)="picked()">
             <app-icon [name]="n.icon" [size]="18" />
             <span>{{ n.label }}</span>
+            @if (n.link === '/student/notifications' && unread() > 0) { <i class="badge" [attr.aria-label]="unread() + ' unread'">{{ unread() > 99 ? '99+' : unread() }}</i> }
           </a>
         } @else {
           <span class="off" title="Coming soon">

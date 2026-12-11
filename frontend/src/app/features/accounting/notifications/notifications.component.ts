@@ -61,6 +61,7 @@ export class AccountingNotifications {
   formError = signal('');
   saving = signal(false);
   confirmId = signal<number | null>(null);
+  reminding = signal(false);
   toast = signal<{ msg: string; ok: boolean } | null>(null);
   private toastTimer: ReturnType<typeof setTimeout> | undefined;
 
@@ -150,6 +151,19 @@ export class AccountingNotifications {
         this.say(publish ? (f.published ? 'Changes saved.' : 'Published.') : 'Saved as draft.', true);
       },
       error: (e) => { this.saving.set(false); this.formError.set(parseApiErrors(e).general || 'Check the highlighted details and try again.'); },
+    });
+  }
+
+  /** Manual na pindot ng automatic reminder job (hindi dodoblehin ang mga naipadala na). */
+  sendReminders(): void {
+    this.reminding.set(true);
+    this.http.post<{ due_soon: number; overdue: number; skipped?: string }>(`${API_URL}/accounting/reminders/run`, {}).subscribe({
+      next: (r) => {
+        this.reminding.set(false);
+        const n = (r.due_soon ?? 0) + (r.overdue ?? 0);
+        this.say(r.skipped ? `Nothing sent: ${r.skipped}.` : n ? `Sent ${r.due_soon} due-soon and ${r.overdue} overdue reminder(s).` : 'No new reminders to send. Everyone due has already been notified.', true);
+      },
+      error: (e) => { this.reminding.set(false); this.say(parseApiErrors(e).general, false); },
     });
   }
 
