@@ -17,6 +17,18 @@ services:
         value: https://ccdiportal-web.onrender.com
       - key: FRONTEND_URL
         value: https://ccdiportal-web.onrender.com
+      # Payment details na makikita ng student sa Make Payment page.
+      # Ang account name at number ay inilalagay ng Accounting sa Render, hindi sa code.
+      - key: BANK_NAME
+        value: PNB
+      - key: BANK_ACCOUNT_NAME
+        sync: false
+      - key: BANK_ACCOUNT_NUMBER
+        sync: false
+      - key: GCASH_NAME
+        sync: false
+      - key: GCASH_NUMBER
+        sync: false
   - type: web
     name: ccdiportal-web
     runtime: static
