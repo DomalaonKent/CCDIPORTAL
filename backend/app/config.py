@@ -17,6 +17,10 @@ class Settings(BaseSettings):
     SMTP_USER: str = ""
     SMTP_PASSWORD: str = ""
     SMTP_FROM: str = ""
+    GAS_MAIL_URL: str = ""  # Google Apps Script web app (Gmail ang magpapadala)
+    GAS_MAIL_SECRET: str = ""
+    BREVO_API_KEY: str = ""  # HTTP email (gumagana sa Render free; naka-block doon ang SMTP ports)
+    MAIL_FROM_NAME: str = "CCDI Account Portal"
 
     # Automatic na paalala sa due date (email + notification sa student)
     REMINDERS_ENABLED: bool = True

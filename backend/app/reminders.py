@@ -14,6 +14,7 @@ from fastapi import APIRouter, Depends
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
+from . import announce_mail
 from .accounting import staff
 from .config import settings
 from .db import SessionLocal, get_db
@@ -101,6 +102,7 @@ async def reminder_loop() -> None:
     while True:
         try:
             res = await asyncio.to_thread(run_job)
+            await asyncio.to_thread(announce_mail.sweep)  # email ng mga naka-schedule na announcement na nagsimula na
             if res.get("due_soon") or res.get("overdue"):
                 log.info("Reminders sent: %s", res)
         except asyncio.CancelledError:
