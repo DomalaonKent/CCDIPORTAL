@@ -3,11 +3,12 @@ import csv, io, uuid
 from datetime import date
 from decimal import Decimal
 
-from fastapi import APIRouter, Depends, HTTPException, Response
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Response
 from pydantic import BaseModel, Field, field_validator, model_validator
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
+from . import announce_mail
 from .accounting import only, staff
 from .db import get_db
 from .deps import get_current_user
@@ -192,23 +193,27 @@ def _note_params(b: NoticeIn, user: User) -> dict:
 
 
 @router.post("/accounting/notifications", status_code=201)
-def create_notice(b: NoticeIn, db: Session = Depends(get_db), user: User = Depends(staff)):
+def create_notice(b: NoticeIn, tasks: BackgroundTasks, db: Session = Depends(get_db), user: User = Depends(staff)):
     nid = db.execute(text("""INSERT INTO notifications (title, message, type, balance_filter, course_filter, year_level_filter,
         start_date, end_date, status, audience, created_by)
         VALUES (:t, :m, :ty, :bf, CAST(:cf AS text[]), CAST(:yf AS smallint[]), :sd, :ed, :st, :au, :u) RETURNING id"""),
         _note_params(b, user)).scalar_one()
     db.commit()
+    if b.publish:
+        tasks.add_task(announce_mail.send_for, nid)  # email sa mga student na pasok sa filter
     return {"id": nid}
 
 
 @router.put("/accounting/notifications/{nid}")
-def update_notice(nid: int, b: NoticeIn, db: Session = Depends(get_db), user: User = Depends(staff)):
+def update_notice(nid: int, b: NoticeIn, tasks: BackgroundTasks, db: Session = Depends(get_db), user: User = Depends(staff)):
     n = db.execute(text("""UPDATE notifications SET title=:t, message=:m, type=:ty, balance_filter=:bf,
         course_filter=CAST(:cf AS text[]), year_level_filter=CAST(:yf AS smallint[]), start_date=:sd, end_date=:ed,
         status=:st, audience=:au, updated_at=now() WHERE id=:i"""), {**_note_params(b, user), "i": nid}).rowcount
     if not n:
         raise HTTPException(404, "Notification not found.")
     db.commit()
+    if b.publish:
+        tasks.add_task(announce_mail.send_for, nid)
     return {"id": nid}
 
 
@@ -217,12 +222,14 @@ class Publish(BaseModel):
 
 
 @router.post("/accounting/notifications/{nid}/publish")
-def publish_notice(nid: int, b: Publish, db: Session = Depends(get_db), _: User = Depends(staff)):
+def publish_notice(nid: int, b: Publish, tasks: BackgroundTasks, db: Session = Depends(get_db), _: User = Depends(staff)):
     n = db.execute(text("UPDATE notifications SET status=:s, updated_at=now() WHERE id=:i"),
                    {"s": "published" if b.published else "draft", "i": nid}).rowcount
     if not n:
         raise HTTPException(404, "Notification not found.")
     db.commit()
+    if b.published:
+        tasks.add_task(announce_mail.send_for, nid)
     return {"ok": True}
 
 

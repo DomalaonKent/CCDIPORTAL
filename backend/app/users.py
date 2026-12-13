@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session
 
 from .db import get_db
 from .deps import require_roles
+from .email_templates import build_email
 from .mailer import send_mail
 from .config import settings
 from .models import User
@@ -39,9 +40,9 @@ def _temp_password() -> str:
 
 
 def _mail_password(to: str, first: str, subject: str, intro: str, password: str) -> None:
-    send_mail(to, subject, f"Hello {first},\n\n{intro}\n\nTemporary password: {password}\n\n"
-                           f"Log in at {settings.FRONTEND_URL.rstrip('/')}/login. You will be asked to choose a new password right away.\n\n"
-                           "- CCDI Account Portal")
+    body, html = build_email(kind="account_access", name=first or "there", message=intro, link="/login",
+                             details=[("Email", to), ("Temporary password", password)])
+    send_mail(to, subject, body, html)
 
 
 def _get(db: Session, uid: int):

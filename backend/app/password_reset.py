@@ -6,11 +6,12 @@ from datetime import datetime, timedelta, timezone
 
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request, status
 from pydantic import BaseModel, Field
-from sqlalchemy import BigInteger, CHAR, DateTime, ForeignKey, delete, func, select
+from sqlalchemy import BigInteger, CHAR, DateTime, ForeignKey, delete, func, select, text
 from sqlalchemy.orm import Mapped, Session, mapped_column
 
 from .config import settings
 from .db import Base, get_db
+from .email_templates import build_email
 from .mailer import send_mail
 from .models import User
 from .security import hash_password
@@ -92,12 +93,14 @@ def forgot_password(body: ForgotIn, request: Request, tasks: BackgroundTasks, db
         db.commit()
 
         link = f"{settings.FRONTEND_URL.rstrip('/')}/reset-password?token={token}&email={user.email}"
-        body_text = (
-            f"Hello,\n\nWe received a request to reset the password of your CCDI Portal account.\n"
-            f"Click the link below to choose a new password (valid for {settings.RESET_TOKEN_MINUTES} minutes):\n\n"
-            f"{link}\n\nIf you did not request this, you can ignore this email.\n\n- CCDI Account Portal"
-        )
-        tasks.add_task(send_mail, user.email, "Reset your CCDI Portal password", body_text)
+        who = db.execute(text("SELECT first_name, last_name FROM v_user_directory WHERE user_id = :u"), {"u": user.id}).mappings().first()
+        name = " ".join(x for x in ((who or {}).get("first_name"), (who or {}).get("last_name")) if x) or "there"
+        body_text, body_html = build_email(
+            kind="password_reset", name=name, link=link, button="Reset My Password",
+            message="We received a request to reset the password of your CCDI Portal account. "
+                    "Click the button below to choose a new password.",
+            details=[("Link valid for", f"{settings.RESET_TOKEN_MINUTES} minutes")])
+        tasks.add_task(send_mail, user.email, "Reset your CCDI Portal password", body_text, body_html)
 
     # Pareho palagi ang sagot, para hindi mahulaan kung may account ang email
     return {"message": GENERIC_MESSAGE}

@@ -21,6 +21,7 @@ class Settings(BaseSettings):
     GAS_MAIL_SECRET: str = ""
     BREVO_API_KEY: str = ""  # HTTP email (gumagana sa Render free; naka-block doon ang SMTP ports)
     MAIL_FROM_NAME: str = "CCDI Account Portal"
+    EMAIL_LOGO_URL: str = ""  # walang laman = {FRONTEND_URL}/images/ccdilogo.png
 
     # Automatic na paalala sa due date (email + notification sa student)
     REMINDERS_ENABLED: bool = True

@@ -1,5 +1,5 @@
 """Abiso para sa mismong user: isang row sa user_notifications (lumalabas sa Student > Notifications)
-at, kung may email, isang email gamit ang send_mail.
+at, kung may email, isang magandang HTML email (may resibo/detalye) gamit ang send_mail.
 
 Paano gamitin sa isang route:
 
@@ -7,8 +7,9 @@ Paano gamitin sa isang route:
     db.commit()
 
 Ang row ay nasa parehong transaction ng action (kung na-rollback ang action, wala ring abiso).
-Ang email ay ipinapadala sa background (BackgroundTasks) para hindi maghintay ang user sa SMTP.
+Ang email ay ipinapadala sa background (BackgroundTasks) para hindi maghintay ang user.
 Kapag may ref_key, isang beses lang magagawa ang abiso (panlaban sa doble, hal. sa reminder job).
+Ang detalye ng email (resibo, due date, atbp.) ay kusang kinukuha base sa ref_key.
 """
 import logging
 from dataclasses import dataclass
@@ -17,8 +18,8 @@ from fastapi import BackgroundTasks
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
-from .config import settings
 from .db import SessionLocal
+from .email_templates import build_email
 from .mailer import send_mail
 
 log = logging.getLogger("ccdi.notify")
@@ -31,17 +32,13 @@ class Pending:
     to: str
     subject: str
     body: str
-
-
-def _body(first_name: str, message: str, link: str | None) -> str:
-    url = f"\n\nOpen the portal: {settings.FRONTEND_URL.rstrip('/')}{link}" if link else ""
-    return f"Hello {first_name},\n\n{message}{url}\n\n- CCDI Account Portal"
+    html: str | None = None
 
 
 def deliver(p: Pending) -> bool:
     """Magpadala ng email at itala sa row kung nagawa. Hindi kailanman nagra-raise."""
     try:
-        ok = send_mail(p.to, p.subject, p.body)
+        ok = send_mail(p.to, p.subject, p.body, p.html)
         if ok and p.notification_id:
             with SessionLocal() as db:
                 db.execute(text("UPDATE user_notifications SET emailed = TRUE WHERE id = :i"), {"i": p.notification_id})
@@ -63,6 +60,55 @@ def _dispatch(p: Pending | None, tasks: BackgroundTasks | None, outbox: list[Pen
         deliver(p)
 
 
+# ---------------------------------------------------------------- detalye ng email (resibo, due date)
+def _method(v) -> str | None:
+    if not v:
+        return None
+    k = str(v).strip().lower()
+    return {"gcash": "GCash", "maya": "Maya", "paymaya": "Maya", "bank_transfer": "Bank Transfer", "bank": "Bank Transfer",
+            "cash": "Cash", "online": "Online Payment"}.get(k, k.replace("_", " ").title())
+
+
+def _payment_rows(db: Session, approved: bool, tx_id: int) -> list[tuple[str, str]]:
+    r = db.execute(text("""SELECT t.or_number, t.amount, t.meta, t.payment_channel::text AS channel,
+              to_char(t.paid_at AT TIME ZONE 'Asia/Manila', 'Mon DD, YYYY HH12:MI AM') AS paid, a.balance AS remaining
+         FROM transactions t LEFT JOIN accounts a ON a.id = t.account_id WHERE t.id = :i"""), {"i": tx_id}).mappings().first()
+    if not r:
+        return []
+    meta = r["meta"] or {}
+    terms = ", ".join(e["term_name"] for e in (meta.get("allocation") or []) if e.get("term_name")) or meta.get("selected_term_name")
+    ref = meta.get("student_reference") or meta.get("bank_reference")
+    if not approved:
+        return [("Payment Term", terms), ("Amount", peso(r["amount"])), ("Reference No.", ref)]
+    return [("Official Receipt No.", r["or_number"]), ("Amount Paid", peso(r["amount"])), ("Date Paid", r["paid"]),
+            ("Payment Term", terms), ("Payment Method", _method(meta.get("method") or r["channel"])), ("Reference No.", ref),
+            ("Approved By", meta.get("approved_by")), ("Remaining Balance", peso(r["remaining"]))]
+
+
+def _term_rows(db: Session, term_id: int) -> list[tuple[str, str]]:
+    r = db.execute(text("SELECT term_name, balance, due_date FROM student_payment_terms WHERE id = :i"), {"i": term_id}).mappings().first()
+    if not r:
+        return []
+    due = f"{r['due_date']:%B %d, %Y}" if r["due_date"] else None
+    return [("Payment Term", r["term_name"]), ("Amount Due", peso(r["balance"])), ("Due Date", due)]
+
+
+def _details(db: Session, ref_key: str | None) -> list[tuple[str, str]]:
+    """Detalye para sa kahon ng email. Hindi kailanman sisira sa transaction ng action (savepoint)."""
+    if not ref_key:
+        return []
+    typ, _, rest = ref_key.partition(":")
+    try:
+        with db.begin_nested():
+            if typ in ("payment-approved", "payment-rejected"):
+                return _payment_rows(db, typ == "payment-approved", int(rest))
+            if typ in ("due-soon", "overdue"):
+                return _term_rows(db, int(rest.split(":")[0]))
+    except Exception:
+        log.exception("Could not load email details for %s", ref_key)
+    return []
+
+
 def notify_user(db: Session, user_id: int, kind: str, title: str, message: str, *, link: str | None = None,
                 ref_key: str | None = None, email: bool = True, tasks: BackgroundTasks | None = None,
                 outbox: list[Pending] | None = None) -> bool:
@@ -75,10 +121,12 @@ def notify_user(db: Session, user_id: int, kind: str, title: str, message: str, 
     if nid is None:
         return False
     if email:
-        who = db.execute(text("SELECT email, coalesce(first_name, 'there') AS first_name FROM v_user_directory WHERE user_id = :u"),
+        who = db.execute(text("SELECT email, first_name, last_name FROM v_user_directory WHERE user_id = :u"),
                          {"u": user_id}).mappings().first()
         if who and who["email"]:
-            _dispatch(Pending(nid, who["email"], title, _body(who["first_name"], message, link)), tasks, outbox)
+            name = " ".join(x for x in (who["first_name"], who["last_name"]) if x) or "there"
+            body, html = build_email(kind=kind, name=name, message=message, details=_details(db, ref_key), link=link)
+            _dispatch(Pending(nid, who["email"], title, body, html), tasks, outbox)
     return True
 
 
@@ -89,7 +137,8 @@ def notify_student(db: Session, student_id: int, kind: str, title: str, message:
 
 def email_only(to: str, first_name: str, subject: str, message: str, tasks: BackgroundTasks | None = None) -> None:
     """Para sa walang account pa (hal. applicant na pina-revise o na-reject ang registration)."""
-    _dispatch(Pending(None, to, subject, _body(first_name or "there", message, None)), tasks, None)
+    body, html = build_email(kind="registration_update", name=first_name or "there", message=message, link="/")
+    _dispatch(Pending(None, to, subject, body, html), tasks, None)
 
 
 def peso(v) -> str:
