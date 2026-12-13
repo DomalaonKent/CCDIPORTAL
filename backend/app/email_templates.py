@@ -55,13 +55,13 @@ STYLES: dict[str, dict] = {
                             note=("Please settle your balance as soon as possible to avoid further penalties or disruption to your "
                                   "enrollment status. You can pay online through the Make Payment page of the portal, or at the "
                                   "cashier's office. If you have already paid, you may disregard this notice."), dashboard=True),
-    "announcement": dict(color="blue", icon="i", eyebrow="ANNOUNCEMENT", headline="New Announcement",
-                         subline="A message from the CCDI Accounting Office.", box="Details", highlight=None, sub=None,
+    "announcement": dict(color="blue", icon="&#128226;", emoji=True, eyebrow="ANNOUNCEMENT", headline="New Announcement",
+                         subline="", box="Details", highlight=None, sub=None,
                          button="Open Notifications", link="/student/notifications", note=None, dashboard=True),
     "registration_approved": dict(color="teal", icon="&#9733;", eyebrow="WELCOME TO CCDI", headline="Registration Approved",
                                   subline="Your student account is ready.", box="Account details", highlight=None, sub=None,
                                   button="Log in to the Portal", link="/login", note=None, dashboard=False),
-    "registration_update": dict(color="violet", icon="i", eyebrow="REGISTRATION", headline="Registration Update",
+    "registration_update": dict(color="violet", icon="&#128221;", emoji=True, eyebrow="REGISTRATION", headline="Registration Update",
                                 subline="There is an update about your registration.", box="Details", highlight=None, sub=None,
                                 button="Open the Portal", link="/", note=None, dashboard=False),
     "adjustment": dict(color="indigo", icon="&#177;", eyebrow="ACCOUNT NOTICE", headline="Account Adjustment",
@@ -70,21 +70,21 @@ STYLES: dict[str, dict] = {
     "refund": dict(color="cyan", icon="&#8617;", eyebrow="REFUND", headline="Refund Recorded",
                    subline="A refund was recorded on your account.", box="Details", highlight=None, sub=None,
                    button="View Transaction History", link="/student/transactions", note=None, dashboard=True),
-    "payment_voided": dict(color="slate", icon="i", eyebrow="ACCOUNT NOTICE", headline="Entry Voided",
+    "payment_voided": dict(color="slate", icon="&#128683;", emoji=True, eyebrow="ACCOUNT NOTICE", headline="Entry Voided",
                            subline="An entry on your account was voided.", box="Details", highlight=None, sub=None,
                            button="View Transaction History", link="/student/transactions", note=None, dashboard=True),
-    "password_reset": dict(color="amber", icon="&#128274;", eyebrow="SECURITY", headline="Reset Your Password",
+    "password_reset": dict(color="amber", icon="&#128274;", emoji=True, eyebrow="SECURITY", headline="Reset Your Password",
                            subline="Use the button below to choose a new password.", box="Details", highlight=None, sub=None,
                            button="Reset My Password", link="/login",
                            note=("If you did not request this, you can safely ignore this email. "
                                  "Your password will not change until you create a new one."), dashboard=False),
-    "account_access": dict(color="amber", icon="&#128274;", eyebrow="ACCOUNT ACCESS", headline="Your Account Access",
+    "account_access": dict(color="amber", icon="&#128274;", emoji=True, eyebrow="ACCOUNT ACCESS", headline="Your Account Access",
                            subline="Use the temporary password below to log in.", box="Login details", highlight=None, sub=None,
                            button="Log in to the Portal", link="/login",
                            note=("You will be asked to choose a new password right after you log in. "
                                  "For your security, never share this password with anyone."), dashboard=False),
 }
-DEFAULT = dict(color="blue", icon="i", eyebrow="NOTIFICATION", headline="New Notification", subline="", box="Details",
+DEFAULT = dict(color="blue", icon="&#128276;", emoji=True, eyebrow="NOTIFICATION", headline="New Notification", subline="", box="Details",
                highlight=None, sub=None, button="Open the Portal", link="/student/notifications", note=None, dashboard=True)
 
 
@@ -108,26 +108,31 @@ def _paragraphs(text: str, color: str = "#374151", size: int = 15) -> str:
 
 def build_email(*, kind: str, name: str, message: str, details: list[tuple[str, str]] | None = None,
                 link: str | None = None, button: str | None = None, headline: str | None = None,
-                subline: str | None = None, note: str | None = None) -> tuple[str, str]:
-    """Ibinabalik ang (plain_text, html)."""
+                subline: str | None = None, note: str | None = None, eyebrow: str | None = None, box: str | None = None,
+                big: tuple[str, str] | None = None, big_sub: str | None = None) -> tuple[str, str]:
+    """Ibinabalik ang (plain_text, html).
+    big/big_sub = malaking halaga sa gitna (hal. ("Your Midterm Balance", "₱5,625.00"), "Due on November 11, 2026").
+    Kung walang ibinigay, kukunin ito sa `details` ayon sa uri (hal. Amount Paid sa resibo)."""
     s = STYLES.get(kind, DEFAULT)
     p = PALETTE[s["color"]]
     c, dark, tint, line = p["c"], p["dark"], p["tint"], p["line"]
     head = headline or s["headline"]
+    eyebrow_text = eyebrow or s["eyebrow"]
+    box_title = box or s["box"]
     sub_line = s["subline"] if subline is None else subline
     note = s["note"] if note is None else note
     label = button or s["button"]
     url = _url(link or s["link"])
 
     rows = [(k, str(v)) for k, v in (details or []) if v not in (None, "")]
-    big = big_sub = None
-    if s["highlight"]:
+    given_big = big is not None
+    if s["highlight"] and not given_big:
         for i, (k, v) in enumerate(rows):
             if k == s["highlight"]:
                 big = (k, v)
                 rows.pop(i)
                 break
-    if big and s["sub"]:
+    if big and s["sub"] and not given_big:
         for i, (k, v) in enumerate(rows):
             if k == s["sub"][0]:
                 big_sub = f'{s["sub"][1]} {v}'
@@ -147,11 +152,15 @@ def build_email(*, kind: str, name: str, message: str, details: list[tuple[str, 
     text = "\n".join(t)
 
     # ------------------------------------------------ HTML
+    if s.get("emoji"):  # emoji = puting bilog na may kulay na gilid
+        inner = (f'width="62" height="62" align="center" valign="middle" style="width:62px;height:62px;background:#ffffff;border:3px solid {c};'
+                 f'border-radius:34px;font-size:28px;line-height:62px;text-align:center;font-family:Arial,Helvetica,sans-serif"')
+    else:  # simbolo = solidong kulay na bilog
+        inner = (f'width="62" height="62" align="center" valign="middle" style="width:62px;height:62px;background:{c};border-radius:31px;'
+                 f'color:#ffffff;font-size:30px;font-weight:bold;line-height:62px;text-align:center;font-family:Arial,Helvetica,sans-serif"')
     hero_icon = (
         f'<table role="presentation" align="center" cellpadding="0" cellspacing="0"><tr><td style="background:{tint};border-radius:50px;padding:9px">'
-        f'<table role="presentation" cellpadding="0" cellspacing="0"><tr><td width="62" height="62" align="center" valign="middle" '
-        f'style="width:62px;height:62px;background:{c};border-radius:31px;color:#ffffff;font-size:30px;font-weight:bold;line-height:62px;'
-        f'text-align:center;font-family:Arial,Helvetica,sans-serif">{s["icon"]}</td></tr></table></td></tr></table>')
+        f'<table role="presentation" cellpadding="0" cellspacing="0"><tr><td {inner}>{s["icon"]}</td></tr></table></td></tr></table>')
 
     big_html = ""
     if big:
@@ -172,7 +181,7 @@ def build_email(*, kind: str, name: str, message: str, details: list[tuple[str, 
         card_html = (
             f'<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 20px;border:1px solid #e5e7eb;border-radius:14px">'
             f'<tr><td style="padding:16px 22px 0"><span style="display:inline-block;width:8px;height:8px;background:{c};border-radius:4px"></span>'
-            f'<span style="font-size:12px;letter-spacing:1.4px;font-weight:bold;color:#374151;margin-left:8px">{escape(s["box"].upper())}</span></td></tr>'
+            f'<span style="font-size:12px;letter-spacing:1.4px;font-weight:bold;color:#374151;margin-left:8px">{escape(box_title.upper())}</span></td></tr>'
             f'<tr><td style="padding:8px 22px 8px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0">{body_rows}</table></td></tr></table>')
 
     note_html = ""
@@ -202,7 +211,7 @@ def build_email(*, kind: str, name: str, message: str, details: list[tuple[str, 
 </td></tr>
 <tr><td align="center" style="padding:26px 40px 6px">
 {hero_icon}
-<div style="font-size:11px;letter-spacing:2px;font-weight:bold;color:{c};margin-top:18px">{escape(s["eyebrow"])}</div>
+<div style="font-size:11px;letter-spacing:2px;font-weight:bold;color:{c};margin-top:18px">{escape(eyebrow_text)}</div>
 <div style="font-size:28px;line-height:1.25;font-weight:bold;color:#111827;margin-top:6px">{escape(head)}</div>
 {f'<div style="font-size:14px;line-height:1.5;color:#6b7280;margin-top:8px">{escape(sub_line)}</div>' if sub_line else ""}
 </td></tr>

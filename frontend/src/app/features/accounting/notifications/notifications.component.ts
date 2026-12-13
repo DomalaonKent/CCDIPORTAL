@@ -32,6 +32,19 @@ const TABS: [string, string][] = [['all', 'All'], ['active', 'Live'], ['schedule
 const BALANCE_LABEL: Record<Balance, string> = { any: 'All students', with_balance: 'Students with a balance', overdue: 'Students with an overdue payment' };
 const ORD = ['', '1st', '2nd', '3rd', '4th', '5th', '6th'];
 
+/** Mabilis na simula: isang pindot, may handa nang pamagat at mensahe (puwede pa ring baguhin). */
+interface Template { key: string; label: string; title: string; message: string }
+const TEMPLATES: Template[] = [
+  { key: 'prelim', label: 'Prelim', title: 'Prelim Examination Payment Reminder',
+    message: 'The Prelim examination period is coming up. Please settle your Prelim payment at the cashier’s office or through the Make Payment page of the portal before the examination week, so you can take your exams without interruption. If you have already paid, please disregard this message.' },
+  { key: 'prefinals', label: 'Pre-finals', title: 'Pre-finals Examination Payment Reminder',
+    message: 'The Pre-finals examination period is coming up. Please settle your balance at the cashier’s office or through the Make Payment page of the portal before the examination week, so you can take your exams without interruption. If you have already paid, please disregard this message.' },
+  { key: 'midterm', label: 'Midterm', title: 'Midterm Examination Payment Reminder',
+    message: 'The Midterm examination period is coming up. Please settle your Midterm payment at the cashier’s office or through the Make Payment page of the portal before the examination week, so you can take your exams without interruption. If you have already paid, please disregard this message.' },
+  { key: 'finals', label: 'Finals', title: 'Finals Examination Payment Reminder',
+    message: 'The Finals examination period is near. Please settle your remaining balance at the cashier’s office or through the Make Payment page of the portal before the examination week, so you can take your exams without interruption. If you have already paid, please disregard this message.' },
+];
+
 const blank = (): Form => ({ id: null, published: false, title: '', message: '', type: 'general', balance: 'any', courses: [], years: [], start: '', end: '' });
 
 @Component({
@@ -48,6 +61,7 @@ export class AccountingNotifications {
   readonly stateUi = STATE_UI;
   readonly balanceOptions = Object.entries(BALANCE_LABEL) as [Balance, string][];
   readonly yearOptions = [1, 2, 3, 4];
+  readonly templates = TEMPLATES;
   readonly ord = (y: number) => ORD[y] ?? `${y}th`;
 
   data = signal<NoticeList | null>(null);
@@ -122,6 +136,12 @@ export class AccountingNotifications {
   }
   closeDrawer(): void { if (this.drawer()) { this.drawer.set(false); this.saving.set(false); } }
   private focusTitle(): void { setTimeout(() => document.getElementById('nf-title')?.focus(), 50); }
+
+  /** Punan ang pamagat at mensahe ng handang template; payment reminder ito para sa mga may balanse. */
+  useTemplate(t: Template): void {
+    this.form.update((f) => ({ ...f, title: t.title, message: t.message, type: 'payment_due' as Kind, balance: 'with_balance' as Balance }));
+    this.formError.set('');
+  }
 
   set<K extends keyof Form>(key: K, value: Form[K]): void { this.form.update((f) => ({ ...f, [key]: value }) as Form); }
   toggleCourse(code: string): void {
