@@ -94,18 +94,20 @@
       </header>
 
       <div class="body">
-        <fieldset class="k-field fs">
-          <legend class="k-legend">Exam payment reminder <span class="k-hint">(fills in the title and message)</span></legend>
-          <div class="k-pills">
-            @for (t of templates; track t.key) {
-              <button type="button" class="k-pill" [attr.aria-pressed]="isExam(t)" (click)="useTemplate(t)">{{ t.label }}</button>
-            }
-          </div>
-        </fieldset>
-
         <div class="k-field">
           <label for="nf-title">Title</label>
           <input id="nf-title" class="k-input" maxlength="150" placeholder="e.g. Midterm payment schedule" [value]="form().title" (input)="set('title', v($event))" (change)="tidyTitle()" />
+        </div>
+
+        <div class="k-field">
+          <label for="nf-template">Ready-made reminder</label>
+          <select id="nf-template" class="k-select" (change)="pickTemplate($event)">
+            <option value="" [selected]="!picked()">Choose a reminder…</option>
+            @for (t of templates; track t.key) {
+              <option [value]="t.key" [selected]="picked() === t.key">{{ t.label }}</option>
+            }
+          </select>
+          <span class="k-hint">Fills in the title and message.</span>
         </div>
 
         <div class="k-field">

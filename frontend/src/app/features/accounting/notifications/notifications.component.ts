@@ -32,7 +32,7 @@ const TABS: [string, string][] = [['all', 'All'], ['active', 'Live'], ['schedule
 const BALANCE_LABEL: Record<Balance, string> = { any: 'All students', with_balance: 'Students with a balance', overdue: 'Students with an overdue payment' };
 const ORD = ['', '1st', '2nd', '3rd', '4th', '5th', '6th'];
 
-/** Exam periods: isang pindot, UPPERCASE ang pamagat at may handa nang mensahe (puwede pang dagdagan). */
+/** Nakahandang mensahe (exams at payment): isang pindot, UPPERCASE ang pamagat at may handa nang mensahe (puwede pang dagdagan). */
 interface Template { key: string; label: string; match: RegExp; message: string }
 const settle = (period: string, what: string, near = 'is coming up') =>
   `The ${period} examination period ${near}. Please settle your ${what} at the cashier’s office or through the Make Payment page of the portal before the examination week, so you can take your exams without interruption.`;
@@ -41,6 +41,12 @@ const TEMPLATES: Template[] = [
   { key: 'midterms', label: 'MIDTERMS', match: /^mid[\s-]?terms?$/i, message: settle('Midterm', 'Midterm payment') },
   { key: 'prefinals', label: 'PRE-FINALS', match: /^pre[\s-]?finals?$/i, message: settle('Pre-finals', 'balance') },
   { key: 'finals', label: 'FINALS', match: /^finals?$/i, message: settle('Finals', 'remaining balance', 'is near') },
+  { key: 'balance', label: 'PAYMENT REMINDER', match: /^payment reminder$/i,
+    message: 'This is a reminder that you still have an unpaid balance. Please settle it at the cashier’s office or through the Make Payment page of the portal.' },
+  { key: 'due', label: 'PAYMENT DUE DATE', match: /^payment due date$/i,
+    message: 'Your payment due date is coming up. Please pay on or before the due date at the cashier’s office or through the Make Payment page of the portal.' },
+  { key: 'overdue', label: 'OVERDUE PAYMENT', match: /^overdue payment$/i,
+    message: 'Your payment is already past its due date. Please settle your overdue balance as soon as possible at the cashier’s office or through the Make Payment page of the portal.' },
 ];
 /** "pre finals" -> PRE-FINALS template; undefined kapag hindi exam name lang ang pamagat. */
 const examOf = (title: string) => TEMPLATES.find((t) => t.match.test(title.trim()));
@@ -146,10 +152,14 @@ export class AccountingNotifications {
 
   /** Punan ang pamagat at mensahe; payment reminder ito para sa mga may balanse. */
   useTemplate(t: Template): void {
-    this.form.update((f) => ({ ...f, title: t.label, message: withStandard(f.message, t.message), type: 'payment_due' as Kind, balance: 'with_balance' as Balance }));
+    this.form.update((f) => ({ ...f, title: t.label, message: withStandard(f.message, t.message), type: 'payment_due' as Kind, balance: (t.key === 'overdue' ? 'overdue' : 'with_balance') as Balance }));
     this.formError.set('');
   }
-  isExam(t: Template): boolean { return examOf(this.form().title) === t; }
+  pickTemplate(e: Event): void {
+    const t = TEMPLATES.find((x) => x.key === this.v(e));
+    if (t) this.useTemplate(t);
+  }
+  picked(): string { return TEMPLATES.find((t) => this.form().message.includes(t.message))?.key ?? ''; }
 
   /** Kapag exam name ang itinype sa pamagat: gawing UPPERCASE, at punan ang mensahe kung wala pa. */
   tidyTitle(): void {
