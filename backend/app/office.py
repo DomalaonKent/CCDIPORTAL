@@ -167,6 +167,11 @@ class NoticeIn(BaseModel):
     end_date: date | None = None
     publish: bool = False
 
+    @field_validator("title")
+    @classmethod
+    def _exam_title(cls, v):
+        return announce_mail.exam_title(v)
+
     @field_validator("year_level_filter")
     @classmethod
     def _years(cls, v):

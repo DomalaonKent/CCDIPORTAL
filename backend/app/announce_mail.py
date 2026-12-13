@@ -43,27 +43,30 @@ RETURNING notification_id, user_id
 
 # --- Exam term: kung ang title/mensahe ay tungkol sa Prelim, Pre-finals, Midterm o Finals, personal ang email:
 # ilalabas ang mismong balance at due date ng student para sa term na iyon.
+# Ang mensahe mismo ay galing sa accounting (auto-fill sa form), kaya hindi na ito dinadagdagan dito.
 _PAY = ("You can pay at the cashier's office or online through the Make Payment page of the portal. "
         "If you have already paid, you may disregard this notice.")
-TERMS = [  # (regex sa title/mensahe, pattern ng term_name sa database, eyebrow, subline, label, karaniwang mensahe)
-    (r"\bpre[\s-]?finals?\b", "%pre%final%", "PRE-FINALS EXAMINATION", "The Pre-finals examination period is coming up.", "Pre-finals",
-     "The Pre-finals examination period is coming up. Please settle your balance at the cashier's office or through the Make Payment "
-     "page of the portal before the examination week, so you can take your exams without interruption."),
-    (r"\bprelims?\b", "prelim%", "PRELIM EXAMINATION", "The Prelim examination period is coming up.", "Prelim",
-     "The Prelim examination period is coming up. Please settle your Prelim payment at the cashier's office or through the Make Payment "
-     "page of the portal before the examination week, so you can take your exams without interruption."),
-    (r"\bmid[\s-]?terms?\b", "midterm%", "MIDTERM EXAMINATION", "The Midterm examination period is coming up.", "Midterm",
-     "The Midterm examination period is coming up. Please settle your Midterm payment at the cashier's office or through the Make Payment "
-     "page of the portal before the examination week, so you can take your exams without interruption."),
-    (r"\bfinals?\b", "final%", "FINAL EXAMINATION", "The Finals examination period is near.", "Finals",
-     "The Finals examination period is near. Please settle your remaining balance at the cashier's office or through the Make Payment "
-     "page of the portal before the examination week, so you can take your exams without interruption."),
+TERMS = [  # (regex, pattern ng term_name sa database, eyebrow, subline, pamagat)
+    (r"\bpre[\s-]?finals?\b", "%pre%final%", "PRE-FINALS EXAMINATION", "The Pre-finals examination period is coming up.", "PRE-FINALS"),
+    (r"\bprelims?\b", "prelim%", "PRELIM EXAMINATION", "The Prelim examination period is coming up.", "PRELIMS"),
+    (r"\bmid[\s-]?terms?\b", "midterm%", "MIDTERM EXAMINATION", "The Midterm examination period is coming up.", "MIDTERMS"),
+    (r"\bfinals?\b", "final%", "FINAL EXAMINATION", "The Finals examination period is near.", "FINALS"),
 ]
 
 
+def exam_title(title: str) -> str:
+    """'pre finals' -> 'PRE-FINALS'. Hindi ginagalaw ang ibang pamagat."""
+    clean = title.strip()
+    return next((t[4] for t in TERMS if re.fullmatch(t[0], clean, re.IGNORECASE)), clean)
+
+
 def _term_of(title: str, message: str):
-    blob = f"{title} {message}".lower()
-    return next((t for t in TERMS if re.search(t[0], blob)), None)
+    # Pamagat muna, para hindi malito kapag may ibang term na nabanggit sa idinagdag na mensahe.
+    for blob in (title.lower(), message.lower()):
+        term = next((t for t in TERMS if re.search(t[0], blob)), None)
+        if term:
+            return term
+    return None
 
 
 def _term_balance(db, user_id: int, like: str):
@@ -84,11 +87,9 @@ def _build(db, u, n):
     message = n.message.strip()
     term = _term_of(n.title, n.message)
     if term:
-        _, like, eyebrow, subline, label, standard = term
-        kw.update(eyebrow=eyebrow, subline=subline, note=_PAY)
-        # Kung maikli o test text lang ang isinulat ni accounting, ilagay muna ang karaniwang mensahe para laging may tunay na laman.
-        if len(message) < 120 and standard[:40].lower() not in message.lower():
-            message = f"{standard}\n\n{message}"
+        _, like, eyebrow, subline, _title = term
+        # Huwag ulitin sa itaas ang pangungusap na nasa mensahe na mismo.
+        kw.update(eyebrow=eyebrow, subline="" if subline.lower() in message.lower() else subline, note=_PAY)
         try:
             row = _term_balance(db, u.user_id, like)
         except Exception:  # hindi dapat pigilan ang email kahit pumalya ang pagkuha ng balance
@@ -101,7 +102,7 @@ def _build(db, u, n):
         elif row:
             details.insert(0, (f"Your {row['term_name']} payment", "Paid - thank you!"))
     return build_email(kind="payment_due_soon" if due else "announcement", name=name, message=message, details=details,
-                       headline=n.title, box="Schedule", link="/student/payment" if due else "/student/notifications", **kw)
+                       headline=exam_title(n.title), box="Schedule", link="/student/payment" if due else "/student/notifications", **kw)
 
 
 BY_ID = "n.id = :nid"
@@ -130,7 +131,7 @@ def _run(scope: str, nid: int | None) -> dict:
             ok = False
             if u and u.email and n:
                 body, html = _build(db, u, n)
-                ok = send_mail(u.email, n.title, body, html)
+                ok = send_mail(u.email, exam_title(n.title), body, html)
             sent += ok
             failed += not ok
             db.execute(text("UPDATE announcement_emails SET sent_ok = :ok WHERE notification_id = :n AND user_id = :u"),

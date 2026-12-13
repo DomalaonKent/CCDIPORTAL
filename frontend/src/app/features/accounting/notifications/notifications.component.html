@@ -94,14 +94,24 @@
       </header>
 
       <div class="body">
+        <fieldset class="k-field fs">
+          <legend class="k-legend">Exam payment reminder <span class="k-hint">(fills in the title and message)</span></legend>
+          <div class="k-pills">
+            @for (t of templates; track t.key) {
+              <button type="button" class="k-pill" [attr.aria-pressed]="isExam(t)" (click)="useTemplate(t)">{{ t.label }}</button>
+            }
+          </div>
+        </fieldset>
+
         <div class="k-field">
           <label for="nf-title">Title</label>
-          <input id="nf-title" class="k-input" maxlength="150" placeholder="e.g. Midterm payment schedule" [value]="form().title" (input)="set('title', v($event))" />
+          <input id="nf-title" class="k-input" maxlength="150" placeholder="e.g. Midterm payment schedule" [value]="form().title" (input)="set('title', v($event))" (change)="tidyTitle()" />
         </div>
 
         <div class="k-field">
           <label for="nf-msg">Message</label>
-          <textarea id="nf-msg" class="k-textarea" maxlength="2000" placeholder="Write what students should know and do." [value]="form().message" (input)="set('message', v($event))"></textarea>
+          <textarea id="nf-msg" class="k-textarea" rows="7" maxlength="2000" placeholder="Write what students should know and do." [value]="form().message" (input)="set('message', v($event))"></textarea>
+          <span class="k-hint">You can edit this or add more details.</span>
         </div>
 
         <div class="k-field">

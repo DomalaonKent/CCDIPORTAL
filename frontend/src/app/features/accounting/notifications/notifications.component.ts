@@ -32,18 +32,25 @@ const TABS: [string, string][] = [['all', 'All'], ['active', 'Live'], ['schedule
 const BALANCE_LABEL: Record<Balance, string> = { any: 'All students', with_balance: 'Students with a balance', overdue: 'Students with an overdue payment' };
 const ORD = ['', '1st', '2nd', '3rd', '4th', '5th', '6th'];
 
-/** Mabilis na simula: isang pindot, may handa nang pamagat at mensahe (puwede pa ring baguhin). */
-interface Template { key: string; label: string; title: string; message: string }
+/** Exam periods: isang pindot, UPPERCASE ang pamagat at may handa nang mensahe (puwede pang dagdagan). */
+interface Template { key: string; label: string; match: RegExp; message: string }
+const settle = (period: string, what: string, near = 'is coming up') =>
+  `The ${period} examination period ${near}. Please settle your ${what} at the cashier’s office or through the Make Payment page of the portal before the examination week, so you can take your exams without interruption.`;
 const TEMPLATES: Template[] = [
-  { key: 'prelim', label: 'Prelim', title: 'Prelim Examination Payment Reminder',
-    message: 'The Prelim examination period is coming up. Please settle your Prelim payment at the cashier’s office or through the Make Payment page of the portal before the examination week, so you can take your exams without interruption. If you have already paid, please disregard this message.' },
-  { key: 'prefinals', label: 'Pre-finals', title: 'Pre-finals Examination Payment Reminder',
-    message: 'The Pre-finals examination period is coming up. Please settle your balance at the cashier’s office or through the Make Payment page of the portal before the examination week, so you can take your exams without interruption. If you have already paid, please disregard this message.' },
-  { key: 'midterm', label: 'Midterm', title: 'Midterm Examination Payment Reminder',
-    message: 'The Midterm examination period is coming up. Please settle your Midterm payment at the cashier’s office or through the Make Payment page of the portal before the examination week, so you can take your exams without interruption. If you have already paid, please disregard this message.' },
-  { key: 'finals', label: 'Finals', title: 'Finals Examination Payment Reminder',
-    message: 'The Finals examination period is near. Please settle your remaining balance at the cashier’s office or through the Make Payment page of the portal before the examination week, so you can take your exams without interruption. If you have already paid, please disregard this message.' },
+  { key: 'prelims', label: 'PRELIMS', match: /^prelims?$/i, message: settle('Prelim', 'Prelim payment') },
+  { key: 'midterms', label: 'MIDTERMS', match: /^mid[\s-]?terms?$/i, message: settle('Midterm', 'Midterm payment') },
+  { key: 'prefinals', label: 'PRE-FINALS', match: /^pre[\s-]?finals?$/i, message: settle('Pre-finals', 'balance') },
+  { key: 'finals', label: 'FINALS', match: /^finals?$/i, message: settle('Finals', 'remaining balance', 'is near') },
 ];
+/** "pre finals" -> PRE-FINALS template; undefined kapag hindi exam name lang ang pamagat. */
+const examOf = (title: string) => TEMPLATES.find((t) => t.match.test(title.trim()));
+
+/** Ilagay ang standard na mensahe nang hindi binubura ang idinagdag ng accounting. */
+function withStandard(current: string, standard: string): string {
+  const old = TEMPLATES.find((t) => current.includes(t.message));
+  if (old) return current.replace(old.message, standard);
+  return current.trim() ? `${standard}\n\n${current.trim()}` : standard;
+}
 
 const blank = (): Form => ({ id: null, published: false, title: '', message: '', type: 'general', balance: 'any', courses: [], years: [], start: '', end: '' });
 
@@ -137,10 +144,19 @@ export class AccountingNotifications {
   closeDrawer(): void { if (this.drawer()) { this.drawer.set(false); this.saving.set(false); } }
   private focusTitle(): void { setTimeout(() => document.getElementById('nf-title')?.focus(), 50); }
 
-  /** Punan ang pamagat at mensahe ng handang template; payment reminder ito para sa mga may balanse. */
+  /** Punan ang pamagat at mensahe; payment reminder ito para sa mga may balanse. */
   useTemplate(t: Template): void {
-    this.form.update((f) => ({ ...f, title: t.title, message: t.message, type: 'payment_due' as Kind, balance: 'with_balance' as Balance }));
+    this.form.update((f) => ({ ...f, title: t.label, message: withStandard(f.message, t.message), type: 'payment_due' as Kind, balance: 'with_balance' as Balance }));
     this.formError.set('');
+  }
+  isExam(t: Template): boolean { return examOf(this.form().title) === t; }
+
+  /** Kapag exam name ang itinype sa pamagat: gawing UPPERCASE, at punan ang mensahe kung wala pa. */
+  tidyTitle(): void {
+    const t = examOf(this.form().title);
+    if (!t) return;
+    if (!this.form().message.trim()) this.useTemplate(t);
+    else this.set('title', t.label);
   }
 
   set<K extends keyof Form>(key: K, value: Form[K]): void { this.form.update((f) => ({ ...f, [key]: value }) as Form); }
@@ -154,6 +170,7 @@ export class AccountingNotifications {
   }
 
   save(publish: boolean): void {
+    this.tidyTitle();
     const f = this.form();
     if (f.title.trim().length < 3) { this.formError.set('Add a title (at least 3 characters).'); return; }
     if (f.message.trim().length < 3) { this.formError.set('Write the message students will read.'); return; }
